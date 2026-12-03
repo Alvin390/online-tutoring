@@ -118,9 +118,10 @@ export async function acceptRefusal(db, { id, user }) {
   const { session, phone } = r;
   const action = sub.action;
 
-  // Registration only: the switches, and the same-class duplicate rule (a
-  // NAME match is held for the teacher as at registration; sharing the
-  // payment just accepted is not a reason to hold it again).
+  // Registration only: the switches, and the same-class duplicate rule (the
+  // same student — a name match in the class, whatever else matches — is
+  // held for the teacher as at registration; 'payment' alone, two different
+  // students sharing the payment just accepted, is not held again).
   let numbersOn = false;
   let original = null;
   if (action === 'register') {
@@ -133,7 +134,7 @@ export async function acceptRefusal(db, { id, user }) {
     original = sameClass.docs
       .filter((d) => d.id !== phone)
       .map((d) => ({ ...d.data(), parentPhone: d.data().parentPhone ?? d.id }))
-      .find((other) => matchReasons(candidate, other).includes('name')) ?? null;
+      .find((other) => matchReasons(candidate, other).some((reason) => reason !== 'payment')) ?? null;
   }
 
   const paid = messageCode(sub.receiptMessage);

@@ -78,9 +78,23 @@ describe('Accept', () => {
     const doc = await code('UKR1A2B3C4');
     expect(doc.holders).toEqual([`evening/${P(1)}`, `evening/${P(2)}`]);
     expect(doc.allowed[`evening/${P(2)}`]).toMatchObject({ by: 'fx015-refused-teacher' });
+    // A sibling (another name) sharing the payment just accepted: not held.
+    expect((await record(2)).duplicateHold).toBeUndefined();
     expect((await mpesa({ action: 'list' })).body.refusals).toEqual([]);
     const audit = (await db.collection('audit').where('action', '==', 'mpesa.refusal_accepted').get()).size;
     expect(audit).toBe(1);
+  });
+
+  it('the same student again under another number (same name and class): accepted, but held as a duplicate', async () => {
+    expect((await register(1, MSG('UKR1A2B3C4'))).status).toBe(200);
+    const again = await call('/api/student/register', {
+      body: { session: 'evening', phone: P(6), studentName: NAMES[1], class: 'Form 3', subjects: ['English', 'Kiswahili', 'Mathematics'], receiptMessage: MSG('UKR1A2B3C4') },
+    });
+    expect(again.status).toBe(409);
+    await drainWaitUntil();
+    const [row] = (await mpesa({ action: 'list' })).body.refusals;
+    expect((await mpesa({ action: 'accept', id: row.id })).status).toBe(200);
+    expect(await record(6)).toMatchObject({ studentName: NAMES[1], duplicateHold: true, duplicateOf: P(1) });
   });
 
   it('admission numbers on: the accepted registration is given a number and confirmed', async () => {
