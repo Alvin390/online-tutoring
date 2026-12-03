@@ -299,7 +299,7 @@ export const useDashboard = () => {
    * its notes and fee history. A large move can stop at the server's
    * per-request budget and report `partial`; it is resumed automatically.
    */
-  const updateStudent = useCallback(async (session, phoneNumber, studentData, originalPhone) => {
+  const updateStudent = useCallback(async (session, phoneNumber, studentData, originalPhone, { allowShared = false } = {}) => {
     const changes = {};
     for (const field of ['studentName', 'class', 'subjects', 'receiptMessage']) {
       if (typeof studentData?.[field] === 'string') changes[field] = studentData[field].trim();
@@ -308,14 +308,17 @@ export const useDashboard = () => {
     const to = String(phoneNumber ?? '').replace(/[\s-]/g, '');
 
     try {
-      let result = await updateStudentRecord(session, from, changes, to);
+      let result = await updateStudentRecord(session, from, changes, to, { allowShared });
       for (let attempt = 0; result?.partial && attempt < 5; attempt += 1) {
-        result = await updateStudentRecord(session, from, changes, to);
+        result = await updateStudentRecord(session, from, changes, to, { allowShared });
       }
       if (result?.partial) throw new Error('The move is taking longer than usual. Please press Save again to finish it.');
       showSuccess(to !== from ? 'Student updated — notes and fee history moved to the new number.' : 'Student updated successfully');
       return { success: true };
     } catch (error) {
+      // 015Fixes / 03: an M-Pesa message another student already used — the
+      // edit form says who, and offers "Use it anyway".
+      if (error?.code === 'mpesa_used') return { success: false, mpesaUsed: error.message };
       logger.error('Update student failed', error);
       showError(error?.message ?? 'Failed to update student. Please try again.');
       return { success: false };

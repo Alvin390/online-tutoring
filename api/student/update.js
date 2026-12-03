@@ -5,6 +5,9 @@ import { z, phoneSchema, sessionSchema, studentNameSchema } from '../_lib/valida
 import { notFound } from '../_lib/errors.js';
 import { tryWriteAudit } from '../_lib/audit.js';
 import { moveStudent } from '../_lib/moveStudent.js';
+import {
+  oneUseOn, messageCode, readCode, claim, release, writeCode, teacherRefusal,
+} from '../_lib/mpesaRegister.js';
 
 /**
  * Edit a student — Phase 13 / 03 D1.
@@ -53,6 +56,9 @@ const schema = z
     phone: phoneSchema,
     newPhone: phoneSchema.optional(),
     changes: changesSchema.default({}),
+    // 015Fixes / 03: "Use it anyway" — the teacher allows an M-Pesa message
+    // another student already used (siblings, one payment for two).
+    allowShared: z.boolean().optional(),
   })
   .strict();
 
@@ -67,25 +73,52 @@ export default createHandler({
   handle: async ({ body, user, log }) => {
     const { session, phone, newPhone, changes } = body;
     const db = getDb();
+    // 015Fixes / 03: one M-Pesa message, one use (switch on) — an edited
+    // message claims its code for this student and releases the old one.
+    const editsMessage = typeof changes.receiptMessage === 'string' && (await oneUseOn());
+    const force = body.allowShared === true ? user.uid : null;
 
     try {
       if (newPhone && newPhone !== phone) {
+        // The message is settled under the old number first (refused before
+        // anything moves); the move then takes every code with the student.
+        // Not when the new number is someone else's (the move refuses that).
+        if (editsMessage) {
+          const target = await db.doc(`sessions/${session}/students/${newPhone}`).get();
+          const t = target.exists ? target.data() : null;
+          if (!t || (t.moveInProgress === true && t.movedFrom === phone)) {
+            await claimEdit({ db, session, phone, message: changes.receiptMessage, force });
+          }
+        }
         return await moveStudent({ db, session, oldPhone: phone, newPhone, changes, user, log });
       }
 
       const ref = db.doc(`sessions/${session}/students/${phone}`);
-      const snap = await ref.get();
-      if (!snap.exists) throw notFound('That student no longer exists.');
-
-      const current = snap.data();
-      const changed = Object.keys(changes).filter((k) => changes[k] !== current[k]);
-      if (changed.length === 0) return { ok: true, phone, changed: [] };
-
-      await ref.update({
-        ...Object.fromEntries(changed.map((k) => [k, changes[k]])),
+      let current;
+      let changed;
+      const fieldsFor = (list) => ({
+        ...Object.fromEntries(list.map((k) => [k, changes[k]])),
         updatedAt: FieldValue.serverTimestamp(),
         updatedBy: user.uid,
       });
+      if (editsMessage) {
+        // The record and the register in one transaction.
+        ({ current, changed } = await claimEdit({
+          db, session, phone, message: changes.receiptMessage, force,
+          write: (tx, data) => {
+            const list = Object.keys(changes).filter((k) => changes[k] !== data[k]);
+            if (list.length) tx.update(ref, fieldsFor(list));
+            return list;
+          },
+        }));
+      } else {
+        const snap = await ref.get();
+        if (!snap.exists) throw notFound('That student no longer exists.');
+        current = snap.data();
+        changed = Object.keys(changes).filter((k) => changes[k] !== current[k]);
+        if (changed.length) await ref.update(fieldsFor(changed));
+      }
+      if (changed.length === 0) return { ok: true, phone, changed: [] };
 
       await tryWriteAudit(
         {
@@ -95,7 +128,8 @@ export default createHandler({
           target: `${session}/${phone}`,
           before: Object.fromEntries(changed.map((k) => [k, current[k] ?? null])),
           after: Object.fromEntries(changed.map((k) => [k, changes[k]])),
-          context: { requestId: log.requestId },
+          // 015Fixes / 03: "Use it anyway" on a shared M-Pesa message.
+          context: { requestId: log.requestId, ...(force && editsMessage ? { allowedSharedMpesa: true } : {}) },
         },
         log
       );
@@ -111,3 +145,46 @@ export default createHandler({
     }
   },
 });
+
+/**
+ * 015Fixes / 03: the teacher's edited message claims its code as this
+ * student's registration use, in one transaction with the record (`write`);
+ * the code of the message it replaces is released. The same code with the
+ * text tidied changes nothing. Held by another student: refused with who
+ * holds it, unless `force` ("Use it anyway", the teacher's uid).
+ * Without `write` (before a move) only the register is written; a record
+ * already moved (a resumed move) has nothing left to settle.
+ */
+async function claimEdit({ db, session, phone, message, force, write = null }) {
+  const ref = db.doc(`sessions/${session}/students/${phone}`);
+  const paid = messageCode(message);
+  let refusedBy = null;
+  try {
+    return await db.runTransaction(async (tx) => {
+      const [snap, newDoc] = await Promise.all([tx.get(ref), paid ? readCode(tx, db, paid.key) : null]);
+      if (!snap.exists) {
+        if (write) throw notFound('That student no longer exists.');
+        return { current: null, changed: [] };
+      }
+      const current = snap.data();
+      const old = messageCode(current.receiptMessage);
+      const sameCode = old && paid && old.key === paid.key;
+      const oldDoc = old && !sameCode ? await readCode(tx, db, old.key) : null;
+      const claimed = paid && !sameCode
+        ? claim(newDoc, { code: paid.code, kind: 'reg', session, phone, now: Date.now(), force })
+        : null;
+      if (claimed && !claimed.ok) {
+        refusedBy = claimed.heldBy;
+        throw Object.assign(new Error('mpesa_used'), { refused: true });
+      }
+      const released = oldDoc ? release(oldDoc, { kind: 'reg', session, phone }) : null;
+      const changed = write ? write(tx, current) : [];
+      if (claimed?.changed) writeCode(tx, db, paid.key, claimed.doc);
+      if (released?.changed) writeCode(tx, db, old.key, released.doc);
+      return { current, changed };
+    });
+  } catch (err) {
+    if (err?.refused) throw await teacherRefusal(db, refusedBy);
+    throw err;
+  }
+}

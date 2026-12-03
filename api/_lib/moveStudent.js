@@ -3,6 +3,7 @@ import { ApiError, notFound } from './errors.js';
 import { tryWriteAudit } from './audit.js';
 import { accountRef } from './ledger.js';
 import { recordNumber, reservationId } from './admissionNumber.js';
+import { oneUseOn, moveCodes } from './mpesaRegister.js';
 
 /**
  * Moving a student to another phone number — shared by the teacher's edit
@@ -99,6 +100,9 @@ export async function moveStudent({ db, session, oldPhone, newPhone, changes = {
       ...ledger.docs.map((e) => (batch) => batch.set(newAccount.collection('ledger').doc(e.id), e.data())),
     ]);
   }
+
+  // 015Fixes / 03: the M-Pesa codes this student holds follow them (switch on).
+  if (await oneUseOn()) await moveCodes(db, { session, from: oldPhone, to: newPhone });
 
   // The number the record holds (from the old copy, or the new one on a resume).
   const held = recordNumber(oldSnap.exists ? oldSnap.data() : (await newRef.get()).data());

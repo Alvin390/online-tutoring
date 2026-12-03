@@ -159,6 +159,25 @@ export function moveHolder(doc, { session, from, to }) {
   return next;
 }
 
+/**
+ * A student moved to another number (same session): every code they hold
+ * goes with them, one small transaction per code. Safe to repeat (a resumed
+ * move finds nothing left under the old number).
+ */
+export async function moveCodes(db, { session, from, to }) {
+  const fromH = holderKey(session, from);
+  const held = await db.collection('mpesaCodes').where('holders', 'array-contains', fromH).get();
+  for (const d of held.docs) {
+    // eslint-disable-next-line no-await-in-loop
+    await db.runTransaction(async (tx) => {
+      const doc = await readCode(tx, db, d.id);
+      if (!doc?.holders?.includes(fromH)) return;
+      writeCode(tx, db, d.id, moveHolder(doc, { session, from, to }));
+    });
+  }
+  return held.size;
+}
+
 /** Reads a code document in the caller's transaction (joins its batchGet). */
 export async function readCode(tx, db, key) {
   const snap = await tx.get(codeRef(db, key));
@@ -172,6 +191,26 @@ export function writeCode(tx, db, key, doc) {
     return;
   }
   tx.set(codeRef(db, key), { ...doc, updatedAt: FieldValue.serverTimestamp() });
+}
+
+/**
+ * Who holds a code, for the TEACHER only: "Amani Wanjiru, Form 3, Evening".
+ * (A student is never told.) A record since removed reads "a removed student".
+ */
+export async function holderWords(db, heldBy) {
+  if (!heldBy) return 'another payment';
+  const [student, session] = await db.getAll(
+    db.doc(`sessions/${heldBy.session}/students/${heldBy.phone}`), db.doc(`sessions/${heldBy.session}`),
+  );
+  const sessionName = (session.exists && session.data().name) || heldBy.session;
+  if (!student.exists) return `a removed student, ${sessionName}`;
+  const s = student.data();
+  return [s.studentName || 'a student', s.class, sessionName].filter(Boolean).join(', ');
+}
+
+/** The refusal the teacher sees: who holds it (they can use it anyway). */
+export async function teacherRefusal(db, heldBy) {
+  return new ApiError(409, 'mpesa_used', `This M-Pesa message is already used by ${await holderWords(db, heldBy)}.`);
 }
 
 /** The refusal a student sees (409, the approved words). */

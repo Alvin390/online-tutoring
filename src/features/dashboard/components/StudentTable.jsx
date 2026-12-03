@@ -102,6 +102,8 @@ export default function StudentTable({
   const [saving, setSaving] = useState(false);
   const [blocking, setBlocking] = useState(false);
   const [editForm, setEditForm] = useState({});
+  // 015Fixes / 03: who already used the M-Pesa message the teacher typed.
+  const [sharedNote, setSharedNote] = useState(null);
   const [blockReason, setBlockReason] = useState('');
   /**
    * Phase 13 / 04 D5. A fee block posts a ledger charge through /api/fees/post,
@@ -272,6 +274,7 @@ export default function StudentTable({
       subjects: student.subjects,
       receiptMessage: student.receiptMessage
     });
+    setSharedNote(null);
     setShowEditModal(true);
   };
 
@@ -298,14 +301,18 @@ export default function StudentTable({
     setSelectedStudent(null);
   };
 
-  const handleEditConfirm = async () => {
+  const handleEditConfirm = async ({ allowShared = false } = {}) => {
     if (!selectedStudent) return;
 
     setSaving(true);
-    const result = await onEdit(rowSession(selectedStudent), editForm.parentPhone, editForm, selectedStudent.id);
+    const result = await onEdit(rowSession(selectedStudent), editForm.parentPhone, editForm, selectedStudent.id, { allowShared });
     setSaving(false);
     // Keep the form open on failure, so the teacher's typing is not lost.
-    if (result?.success === false) return;
+    if (result?.success === false) {
+      setSharedNote(result.mpesaUsed ?? null);
+      return;
+    }
+    setSharedNote(null);
     setShowEditModal(false);
     setSelectedStudent(null);
   };
@@ -622,8 +629,8 @@ export default function StudentTable({
       {showEditModal && selectedStudent && (
         <Modal
           title="Edit Student"
-          onClose={() => setShowEditModal(false)}
-          onConfirm={handleEditConfirm}
+          onClose={() => { setShowEditModal(false); setSharedNote(null); }}
+          onConfirm={() => handleEditConfirm()}
           loading={saving}
           type="primary"
         >
@@ -711,9 +718,23 @@ export default function StudentTable({
               className="form-control"
               rows="3"
               value={editForm.receiptMessage || ''}
-              onChange={(e) => setEditForm({ ...editForm, receiptMessage: e.target.value })}
+              onChange={(e) => { setEditForm({ ...editForm, receiptMessage: e.target.value }); setSharedNote(null); }}
               placeholder="Payment details or receipt message"
             />
+            {sharedNote && (
+              <div className="alert alert-warning small mt-2 mb-0" role="alert">
+                <div>{sharedNote}</div>
+                <div className="mt-1">To use it for both (siblings, one payment for two), choose Use it anyway.</div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-warning mt-2"
+                  disabled={saving}
+                  onClick={() => handleEditConfirm({ allowShared: true })}
+                >
+                  Use it anyway
+                </button>
+              </div>
+            )}
           </div>
 
           {/* 007Fixes / 09 (owner): a teacher registered like a student. Turning
