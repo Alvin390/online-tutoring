@@ -67,6 +67,15 @@ export const DEFAULT_FLAGS = {
    * Off: messaging is the WhatsApp composer as before.
    */
   'sms.enabled': false,
+  /**
+   * 015Fixes: one M-Pesa message, one use, school-wide. On: a message whose
+   * code was already used (by anyone, or by the same student for another
+   * payment or in the other session) is refused at registration, resubmit, a
+   * fee receipt and the teacher's edit, and checked again at approval; the
+   * teacher can accept it under Refused payments. Off: nothing is checked,
+   * exactly as before.
+   */
+  'payments.oneUsePerMpesa': false,
   // 014Fixes / 08: 'student.fixNumber' is gone. Code-first registration and
   // moving to another number follow checkin.admissionNumbers alone (one
   // switch); a stored 'student.fixNumber' is ignored like any unknown key.
