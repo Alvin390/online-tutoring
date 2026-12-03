@@ -25,6 +25,11 @@ export function refusalLine(r) {
   const who = r.name || 'A student';
   const where = [r.class, r.sessionName].filter(Boolean).join(', ');
   const held = r.heldBySelf ? 'already used by the same number' : `already used by ${r.heldBy || 'another student'}`;
+  // 015Fixes / 06: Pay now is never refused (the money has moved) — shown so
+  // the teacher can check the other use; Dismiss only.
+  if (r.action === 'stk') {
+    return `${who}${where ? ` (${where})` : ''} paid with Pay now; its M-Pesa code was ${held}. The payment is recorded.`;
+  }
   return `${who}${where ? ` (${where})` : ''} ${WHAT[r.action] ?? 'used'} an M-Pesa message ${held}.`;
 }
 

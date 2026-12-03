@@ -48,6 +48,16 @@ describe('Refused payments panel', () => {
     expect(refusalLine(ROWS[1])).toBe('Daudi Kamau (Grade 8, Morning) sent a fee receipt with an M-Pesa message already used by the same number.');
   });
 
+  it('a Pay now clash (015Fixes / 06): said in words, Dismiss only', async () => {
+    const stk = { ...ROWS[0], id: 'stk_1', kind: 'stk', action: 'stk', message: null, canAccept: false, tries: 1 };
+    expect(refusalLine(stk)).toBe('Baraka Otieno (Form 3, Evening) paid with Pay now; its M-Pesa code was already used by Amani Wanjiru, Form 3, Evening. The payment is recorded.');
+    api.listRefusedPayments.mockResolvedValue({ refusals: [stk] });
+    render(<Panel />);
+    const [row] = await openPanel();
+    expect(within(row).queryByRole('button', { name: 'Accept' })).toBeNull();
+    expect(within(row).getByRole('button', { name: 'Dismiss' })).toBeTruthy();
+  });
+
   it('Accept puts it through and says where it went', async () => {
     api.listRefusedPayments.mockResolvedValue({ refusals: ROWS });
     api.acceptRefusedPayment.mockResolvedValue({ ok: true, action: 'register' });

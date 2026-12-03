@@ -311,3 +311,42 @@ export async function keepRefusal(db, { kind, session, phone, key, code, heldBy,
     return null;
   }
 }
+
+/**
+ * 015Fixes / 06 (ruling 7): a Pay now payment's Safaricom receipt code is
+ * recorded as spent for the student (`stk:<session>:<phone>`), after the
+ * ledger posting. It never refuses — the money has moved: a code someone
+ * else already holds is still recorded (without allowing this student to use
+ * it again) and kept under Refused payments, Dismiss only. Idempotent per
+ * checkout (a callback delivered twice). Never throws: the payment is posted
+ * whatever happens here. Switch off: nothing.
+ */
+export async function recordStk(db, { session, phone, receipt, checkoutRequestId, log = null }) {
+  try {
+    if (!(await oneUseOn())) return { recorded: false };
+    const paid = messageCode(String(receipt ?? ''));
+    if (!paid) return { recorded: false };
+    let clash = null;
+    await db.runTransaction(async (tx) => {
+      clash = null;
+      const doc = await readCode(tx, db, paid.key);
+      const args = { code: paid.code, kind: 'stk', session, phone, receiptId: checkoutRequestId ?? null, now: Date.now() };
+      let out = spend(doc, args);
+      if (!out.ok) {
+        clash = out.heldBy;
+        const h = holderKey(session, phone);
+        const hadAllowance = Boolean(doc?.allowed?.[h]);
+        out = spend(doc, { ...args, force: 'system:daraja' });
+        if (!hadAllowance) delete out.doc.allowed[h];
+      }
+      if (out.changed) writeCode(tx, db, paid.key, out.doc);
+    });
+    if (clash) {
+      await keepRefusal(db, { kind: 'stk', session, phone, key: paid.key, code: paid.code, heldBy: clash, submission: null, log });
+    }
+    return { recorded: true, clash: Boolean(clash) };
+  } catch (err) {
+    log?.warn?.('Could not record the M-Pesa payment code', { session, error: err?.message });
+    return { recorded: false };
+  }
+}
