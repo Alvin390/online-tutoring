@@ -15,6 +15,9 @@ import { recordNumber, formatNumber } from '../_lib/admissionNumber.js';
 import { reserveGivenNumber } from '../_lib/assignNumber.js';
 import { sendNumberSms } from '../_lib/numberSms.js';
 import { schoolPlan } from '../_lib/schoolPlan.js';
+import {
+  SWITCH as ONE_USE, messageCode, readCode, claim, writeCode, refusedError, keepRefusal,
+} from '../_lib/mpesaRegister.js';
 
 /**
  * Student registration — Phase 13 / 08 A1.
@@ -139,6 +142,34 @@ export default createHandler({
     };
 
     const alreadyRegistered = () => new ApiError(409, 'already_registered', 'That number is already registered for this class.');
+
+    // 015Fixes / 01: one M-Pesa message, one use (switch on). The code is
+    // claimed in the same transaction that saves the record; a code already
+    // used is refused and nothing is saved. Off: none of this runs.
+    const paid = flags[ONE_USE] === true ? messageCode(body.receiptMessage) : null;
+    let refusedBy = null;
+    const claimFor = (codeDoc) => {
+      const r = claim(codeDoc, { code: paid.code, kind: 'reg', session, phone, now: Date.now() });
+      if (!r.ok) {
+        refusedBy = r.heldBy;
+        throw refusedError();
+      }
+      return r;
+    };
+    // Kept after the transaction (its body may run more than once).
+    const keepIfRefused = (err) => {
+      if (refusedBy && err?.code === 'mpesa_used') {
+        waitUntil(keepRefusal(db, {
+          kind: 'reg', session, phone, key: paid.key, code: paid.code, heldBy: refusedBy, log,
+          submission: {
+            action: 'register', studentName: body.studentName, class: body.class, subjects: subjects.text,
+            receiptMessage: body.receiptMessage, phoneVerified: numbersOn,
+          },
+        }));
+      }
+      throw err;
+    };
+
     let given = null;
     if (numbersOn) {
       // 014Fixes / 02: the record and its GIVEN number in ONE transaction, so
@@ -146,7 +177,9 @@ export default createHandler({
       // ticket, within the ticket's lifetime of the number being given, gets
       // the same answer instead of "already registered" (a lost answer).
       given = await db.runTransaction(async (tx) => {
-        const mine = await tx.get(ref);
+        // 015Fixes / 01: the code document is read with the record (one
+        // batchGet), before reserveGivenNumber writes anything.
+        const [mine, codeDoc] = await Promise.all([tx.get(ref), paid ? readCode(tx, db, paid.key) : null]);
         if (mine.exists) {
           const saved = mine.data();
           const held = recordNumber(saved);
@@ -156,10 +189,21 @@ export default createHandler({
           }
           throw alreadyRegistered();
         }
+        const claimed = paid ? claimFor(codeDoc) : null;
         const digits = await reserveGivenNumber(tx, db, { session, phone, kind: 'student' });
         tx.create(ref, { ...student, admissionNumber: digits, numberGivenAt: FieldValue.serverTimestamp() });
+        if (claimed?.changed) writeCode(tx, db, paid.key, claimed.doc);
         return { kind: 'student', digits, again: false };
-      });
+      }).catch(keepIfRefused);
+    } else if (paid) {
+      // 015Fixes / 01: the record and the code in one transaction.
+      await db.runTransaction(async (tx) => {
+        const [mine, codeDoc] = await Promise.all([tx.get(ref), readCode(tx, db, paid.key)]);
+        if (mine.exists) throw alreadyRegistered();
+        const claimed = claimFor(codeDoc);
+        tx.create(ref, student);
+        if (claimed.changed) writeCode(tx, db, paid.key, claimed.doc);
+      }).catch(keepIfRefused);
     } else {
       try {
         await ref.create(student);
