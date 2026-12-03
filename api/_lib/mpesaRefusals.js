@@ -7,7 +7,7 @@ import { reserveGivenNumber } from './assignNumber.js';
 import { accountRef } from './ledger.js';
 import { assertSessionExists } from './sessions.js';
 import {
-  messageCode, readCode, claim, release, allowFor, writeCode, refusalRef, useKey, holderKey,
+  messageCode, readCode, claim, release, allowFor, writeCode, refusalRef, useKey, holderKey, STUDENT_WORDS,
 } from './mpesaRegister.js';
 
 /**
@@ -257,4 +257,105 @@ export async function allowSharedPair(db, { session, a, b, user }) {
     writeCode(tx, db, codeA.key, doc);
   });
   return { allowed: true };
+}
+
+/**
+ * Shared before — 015Fixes / 07 (rule 11). Codes already shared when the
+ * register was backfilled start allowed for every holder; the teacher
+ * reviews each student: Keep (stays allowed), or Refuse (a registration
+ * goes back to rejected with the student words, no strike, and they
+ * resubmit their own payment message). Refuse is for a registration's
+ * message only; a fee receipt or a Pay now payment is Keep only.
+ */
+export async function listShared(db) {
+  const snap = await db.collection('mpesaCodes').where('shared', '==', true).get();
+  const codes = snap.docs
+    .map((d) => ({ key: d.id, ...d.data() }))
+    .map((c) => ({ ...c, open: (c.holders ?? []).filter((h) => !c.reviewed?.[h]) }))
+    .filter((c) => (c.holders ?? []).length >= 2 && c.open.length > 0);
+  if (!codes.length) return [];
+
+  const people = [...new Set(codes.flatMap((c) => c.holders))];
+  const sessionIds = [...new Set(people.map((h) => h.split('/')[0]))];
+  const snaps = await db.getAll(
+    ...people.map((h) => db.doc(`sessions/${h.split('/')[0]}/students/${h.split('/').slice(1).join('/')}`)),
+    ...sessionIds.map((s) => db.doc(`sessions/${s}`)),
+  );
+  const record = new Map(people.map((h, i) => [h, snaps[i].exists ? snaps[i].data() : null]));
+  const sessionName = new Map(sessionIds.map((s, i) => {
+    const doc = snaps[people.length + i];
+    return [s, (doc.exists && doc.data().name) || s];
+  }));
+
+  return codes
+    .map((c) => ({
+      key: c.key,
+      code: c.code,
+      students: c.holders.map((h) => {
+        const [session, ...rest] = h.split('/');
+        const phone = rest.join('/');
+        const data = record.get(h);
+        const kinds = [...new Set(Object.values(c.uses ?? {}).filter((u) => u.session === session && u.phone === phone).map((u) => u.kind))];
+        return {
+          session,
+          sessionName: sessionName.get(session),
+          phone,
+          name: data?.studentName ?? null,
+          class: data?.class ?? null,
+          registeredAt: millis(data?.registeredAt),
+          removed: !data,
+          kinds,
+          reviewed: c.reviewed?.[h]?.decision ?? null,
+          canRefuse: Boolean(data) && kinds.includes('reg'),
+        };
+      }),
+    }))
+    .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+const sharedHolder = (doc, session, phone) => {
+  const h = holderKey(session, phone);
+  if (!doc || !doc.shared || !(doc.holders ?? []).includes(h)) throw notFound('That student no longer shares this M-Pesa message.');
+  return h;
+};
+
+/** Keep: reviewed, stays allowed. */
+export async function keepShared(db, { key, session, phone, user }) {
+  await db.runTransaction(async (tx) => {
+    const doc = await readCode(tx, db, key);
+    const h = sharedHolder(doc, session, phone);
+    writeCode(tx, db, key, { ...doc, reviewed: { ...(doc.reviewed ?? {}), [h]: { decision: 'keep', by: user.uid, at: new Date() } } });
+  });
+  return { session, phone };
+}
+
+/**
+ * Refuse: the registration's use and allowance go, and the registration is
+ * sent back to rejected with the student words — no strike (the rejection
+ * count and the resubmit block are untouched).
+ */
+export async function refuseShared(db, { key, session, phone, user }) {
+  const sRef = studentRef(db, session, phone);
+  await db.runTransaction(async (tx) => {
+    const [doc, snap] = await Promise.all([readCode(tx, db, key), tx.get(sRef)]);
+    const h = sharedHolder(doc, session, phone);
+    if (!snap.exists) throw cannot('That student is no longer registered. Nothing to refuse.');
+    if (!doc.uses?.[useKey('reg', session, phone)]) {
+      throw cannot('Only a registration’s message can be refused here. Keep this one, or decline the receipt.');
+    }
+    const released = release(doc, { kind: 'reg', session, phone });
+    const next = { ...released.doc };
+    next.allowed = { ...(next.allowed ?? {}) };
+    delete next.allowed[h];
+    next.reviewed = { ...(next.reviewed ?? {}), [h]: { decision: 'refuse', by: user.uid, at: new Date() } };
+    tx.set(sRef, {
+      approvalStatus: 'rejected',
+      rejectionReason: STUDENT_WORDS,
+      rejectedAt: FieldValue.serverTimestamp(),
+      rejectedBy: user.uid,
+      mpesaRefusedShared: key,
+    }, { merge: true });
+    writeCode(tx, db, key, next);
+  });
+  return { session, phone };
 }

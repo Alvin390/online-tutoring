@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listRefusedPayments, acceptRefusedPayment, dismissRefusedPayment } from '@services/api/mpesa';
+import SharedBefore from './SharedBefore';
 
 /**
  * Refused payments — 015Fixes / 05 (owner, 2026-12-03). A student whose
@@ -35,6 +36,8 @@ export function refusalLine(r) {
 
 export default function RefusedPaymentsPanel({ approvals = true }) {
   const [open, setOpen] = useState(false);
+  // 015Fixes / 07: a second tab, Shared before (read when chosen).
+  const [view, setView] = useState('refused');
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
   const [working, setWorking] = useState(null);
@@ -54,7 +57,7 @@ export default function RefusedPaymentsPanel({ approvals = true }) {
     }
   }, []);
 
-  useEffect(() => { if (open) load(); }, [open, load]);
+  useEffect(() => { if (open && view === 'refused') load(); }, [open, view, load]);
 
   const act = async (row, kind) => {
     setWorking(row.id);
@@ -86,7 +89,7 @@ export default function RefusedPaymentsPanel({ approvals = true }) {
           <div className="small text-muted">M-Pesa messages refused because they were already used. Accept one that really is theirs (for example, siblings).</div>
         </div>
         <div className="d-flex gap-2">
-          {open && (
+          {open && view === 'refused' && (
             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={load} disabled={busy}>
               <i className="bi bi-arrow-clockwise me-1" aria-hidden="true" />
               Refresh
@@ -99,6 +102,20 @@ export default function RefusedPaymentsPanel({ approvals = true }) {
       </div>
       {open && (
         <div className="card-body pt-0">
+          <ul className="nav nav-tabs small mb-2" role="tablist">
+            {[['refused', 'Refused'], ['shared', 'Shared before']].map(([id, label]) => (
+              <li key={id} className="nav-item" role="presentation">
+                <button
+                  type="button" role="tab" aria-selected={view === id}
+                  className={`nav-link py-1 ${view === id ? 'active' : ''}`}
+                  onClick={() => setView(id)}
+                >
+                  {label}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {view === 'shared' ? <SharedBefore /> : (<>
           {busy && !rows && <div className="text-muted small">Loading…</div>}
           {error && <div className="alert alert-danger small py-2 mb-2" role="alert">{error}</div>}
           {notice && <div className="alert alert-success small py-2 mb-2" role="status">{notice}</div>}
@@ -132,6 +149,7 @@ export default function RefusedPaymentsPanel({ approvals = true }) {
               ))}
             </ul>
           )}
+          </>)}
         </div>
       )}
     </div>
