@@ -137,6 +137,8 @@ export default defineConfig({
           // 015Fixes / 04: "Approve anyway" and the no-code flag (staff only).
           '**/SharedApprovalModal-*.js',
           '**/NoCodeFlag-*.js',
+          // 015Fixes / 05: the Refused payments panel (staff only).
+          '**/RefusedPaymentsPanel-*.js',
           '**/jspdf*.js', '**/html2canvas*.js', '**/index.es-*.js', '**/purify.es-*.js',
           '**/stats.html', '**/stats.json',
         ],

@@ -60,6 +60,8 @@ import studentNumber from '../api/student/number.js';
 import studentFixNumber from '../api/student/fixNumber.js';
 import studentsScheduled from '../api/students/scheduled.js';
 import studentsDuplicates from '../api/students/duplicates.js';
+// 015Fixes / 05: Refused payments (one M-Pesa message, one use).
+import studentsMpesa from '../api/students/mpesa.js';
 import cronScheduledBlocksSweep from '../api/cron/scheduledBlocksSweep.js';
 import cronSmsDeliverySweep from '../api/cron/smsDeliverySweep.js';
 import cronUsageCount from '../api/cron/usageCount.js';
@@ -167,6 +169,7 @@ export const STATIC_ROUTES = {
   '/api/students/scheduled': studentsScheduled,
   // 003Fixes / 12: decline / merge / keep both / allow a retired number.
   '/api/students/duplicates': studentsDuplicates,
+  '/api/students/mpesa': studentsMpesa,
   '/api/cron/scheduledBlocksSweep': cronScheduledBlocksSweep,
   // 008Fixes / 07: SMS.
   '/api/cron/smsDeliverySweep': cronSmsDeliverySweep,
