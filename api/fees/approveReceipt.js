@@ -6,6 +6,7 @@ import { notFound, badRequest, forbidden } from '../_lib/errors.js';
 import { hasFeature } from '../_lib/schoolPlan.js';
 import { approvalFields, receiptIdFor, mpesaCodeFrom, paymentChoice } from '../_lib/receiptApproval.js';
 import { tryWriteAudit, AuditAction } from '../_lib/audit.js';
+import { oneUseOn, spendReceipt } from '../_lib/mpesaRegister.js';
 
 /**
  * Receipt approval that also posts a payment — Phase 06 D4.
@@ -42,6 +43,9 @@ const schema = z
     amount: z.number().int().min(1).max(10_000_000).optional(),
     method: z.enum(['cash', 'mpesa', 'bank']).optional(),
     reference: z.string().trim().max(120).optional(),
+    // 015Fixes / 04: "Approve anyway" — an M-Pesa message another student
+    // already used (siblings, one payment for two).
+    allowShared: z.boolean().optional(),
   })
   .strict();
 
@@ -83,6 +87,13 @@ export default createHandler({
       } catch (err) {
         throw badRequest(err.message, err.code);
       }
+    }
+
+    // 015Fixes / 04: one M-Pesa message, one use — the final check, before
+    // any money is recorded (a refusal leaves the ledger untouched).
+    const allowShared = body.allowShared === true;
+    if (await oneUseOn()) {
+      await spendReceipt(db, { session, phone, data, receiptId, force: allowShared ? user.uid : null });
     }
 
     let posted = null;
@@ -134,7 +145,11 @@ export default createHandler({
         target: `${session}/${phone}`,
         before: { balance: paymentsAllowed ? (posted?.previousBalance ?? null) : null, blocked: data.blocked === true },
         after: { balance: paymentsAllowed ? balanceAfter : null, blocked: !clearBlock, entryId: posted?.entryId ?? null },
-        context: { requestId: log.requestId, payment: choice.kind, amountPosted: posted ? choice.amount : null, ...(paymentsAllowed ? {} : { plan: 'no_fee_payments' }) },
+        context: {
+          requestId: log.requestId, payment: choice.kind, amountPosted: posted ? choice.amount : null,
+          ...(paymentsAllowed ? {} : { plan: 'no_fee_payments' }),
+          ...(allowShared ? { allowedSharedMpesa: true } : {}),
+        },
       },
       log
     );

@@ -134,6 +134,9 @@ export default defineConfig({
           '**/MpesaCard-*.js',
           '**/ModesCard-*.js',
           '**/adminDaraja-*.js',
+          // 015Fixes / 04: "Approve anyway" and the no-code flag (staff only).
+          '**/SharedApprovalModal-*.js',
+          '**/NoCodeFlag-*.js',
           '**/jspdf*.js', '**/html2canvas*.js', '**/index.es-*.js', '**/purify.es-*.js',
           '**/stats.html', '**/stats.json',
         ],

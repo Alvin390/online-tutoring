@@ -3,6 +3,7 @@ import Modal from '@components/ui/Modal';
 import { formatKes } from '@utils/blockReason';
 import { mpesaCode } from '@utils/duplicates';
 import { receiptKes } from '../bulk/receiptAmount';
+import NoCodeFlag from './NoCodeFlag';
 
 /**
  * Approving a receipt from someone who owes — 006Fixes / 06 (owner, 4 Nov
@@ -55,6 +56,7 @@ export default function ApprovePaymentModal({ studentName, sessionName, receipt,
     <Modal title={`Approve ${studentName}'s receipt${sessionName ? ` (${sessionName})` : ''}`} onClose={busy ? () => {} : onClose} footer={footer}>
       <div className="small mb-2 approve-receipt-text" data-testid="approve-receipt">{receipt || 'No receipt text.'}</div>
       {code && <div className="small text-muted mb-2" data-testid="approve-code">M-Pesa code: <code>{code}</code></div>}
+      <NoCodeFlag text={receipt} className="small text-warning mb-2" />
       <p className="fw-semibold mb-2" data-testid="approve-owed">Owes {formatKes(owed)}.</p>
 
       <div className="d-grid gap-2 mb-2" role="radiogroup" aria-label="How much was paid">

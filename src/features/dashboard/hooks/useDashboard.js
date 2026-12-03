@@ -48,6 +48,9 @@ export const useDashboard = () => {
     try { return sessionStorage.getItem('dashboard.activeTab'); } catch { return null; }
   });
   const feesEnabled = useFlag('fees.enabled');
+  // 015Fixes / 04: with one M-Pesa message one use, every approval goes through
+  // the server (the final check), also where fees are off.
+  const oneUseMpesa = useFlag('payments.oneUsePerMpesa');
   const { showSuccess, showError } = useToast();
 
   // Phase 13 / 02 D1: an empty list on the dashboard triggers the server-side
@@ -401,7 +404,7 @@ export const useDashboard = () => {
    */
   const approveReceipt = useCallback(async (session, phoneNumber, studentName, options = {}) => {
     try {
-      if (feesEnabled) {
+      if (feesEnabled || oneUseMpesa) {
         // 006Fixes / 06 (owner): `payment` is 'full' or 'partial' (+ amount),
         // chosen in the approve pop-up when the student owes.
         const result = await approveReceiptWithPayment({
@@ -411,6 +414,8 @@ export const useDashboard = () => {
           ...(options.amount ? { amount: options.amount } : {}),
           ...(options.amount && options.method ? { method: options.method } : {}),
           ...(options.reference ? { reference: options.reference } : {}),
+          // 015Fixes / 04: "Approve anyway" on a shared M-Pesa message.
+          ...(options.allowShared ? { allowShared: true } : {}),
         });
 
         const kes = (n) => `KES ${Number(n).toLocaleString('en-KE')}`;
@@ -429,11 +434,14 @@ export const useDashboard = () => {
       showSuccess(`Payment receipt approved for ${studentName}`);
       return { success: true };
     } catch (error) {
+      // 015Fixes / 04: the message's code is already used — the dashboard says
+      // by whom and offers "Approve anyway".
+      if (error?.code === 'mpesa_used') return { success: false, mpesaUsed: error.message };
       logger.error('Approve receipt failed', error);
       showError(error?.message ?? 'Failed to approve receipt. Please try again.');
       return { success: false };
     }
-  }, [feesEnabled, showSuccess, showError]);
+  }, [feesEnabled, oneUseMpesa, showSuccess, showError]);
 
   const declineReceipt = useCallback(async (session, phoneNumber, studentName) => {
     try {

@@ -23,6 +23,8 @@ const SKIP_TEXT = {
   amountInvalid: (n) => `${n} with no valid amount`,
   // 006Fixes / 09: "block for what they owe" skips anyone owing nothing.
   nothingOwed: (n) => `${n} owing nothing`,
+  // 015Fixes / 04: an M-Pesa message another student already used.
+  mpesaUsed: (n) => `${n} whose M-Pesa message is already used (approve them one by one to see who used it)`,
 };
 
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

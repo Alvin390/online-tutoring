@@ -178,6 +178,75 @@ export async function moveCodes(db, { session, from, to }) {
   return held.size;
 }
 
+/**
+ * Which use an approval spends: a waiting fee receipt is a fee; the message
+ * on the record is the registration's — unless this student's fee use of
+ * that code exists (the message is an approved fee receipt, copied there by
+ * the approval, so approving again finds the same use).
+ */
+function approvalKind(doc, data, session, phone) {
+  return data.pendingReceipt || doc?.uses?.[useKey('fee', session, phone)] ? 'fee' : 'reg';
+}
+
+const refusal = (heldBy) => Object.assign(new Error('mpesa_used'), { refused: true, heldBy });
+
+/**
+ * 015Fixes / 04: approval, the final check. The message's use becomes spent
+ * in its own small transaction — called BEFORE any payment is recorded, so a
+ * refusal leaves the ledger untouched. The same receipt approved again is
+ * fine. Held by another student: refused with who holds it (the teacher's
+ * words), unless `force` ("Approve anyway", the teacher's uid).
+ * @returns {Promise<{ spent: boolean, noCode?: true }>}
+ */
+export async function spendReceipt(db, { session, phone, data, receiptId, force = null }) {
+  const paid = messageCode(data.pendingReceipt || data.receiptMessage);
+  if (!paid) return { spent: false, noCode: true };
+  try {
+    await db.runTransaction(async (tx) => {
+      const doc = await readCode(tx, db, paid.key);
+      const kind = approvalKind(doc, data, session, phone);
+      const r = spend(doc, { code: paid.code, kind, session, phone, receiptId, now: Date.now(), force });
+      if (!r.ok) throw refusal(r.heldBy);
+      if (r.changed) writeCode(tx, db, paid.key, r.doc);
+    });
+  } catch (err) {
+    if (err?.refused) throw await teacherRefusal(db, err.heldBy);
+    throw err;
+  }
+  return { spent: true };
+}
+
+/**
+ * The same for a bulk chunk, in ONE transaction (the chunk's code documents
+ * in one batchGet). In order: when two students in the chunk share a code
+ * the first is spent and the second refused.
+ * @param {Array<{ session, phone, data, receiptId }>} items
+ * @returns {Promise<Set<number>>} the indexes refused
+ */
+export async function spendReceipts(db, items) {
+  const paid = items.map((item) => messageCode(item.data.pendingReceipt || item.data.receiptMessage));
+  const keys = [...new Set(paid.filter(Boolean).map((p) => p.key))];
+  if (!keys.length) return new Set();
+  return db.runTransaction(async (tx) => {
+    const docs = await Promise.all(keys.map((key) => readCode(tx, db, key)));
+    const current = new Map(keys.map((key, i) => [key, docs[i]]));
+    const changed = new Set();
+    const refused = new Set();
+    const now = Date.now();
+    items.forEach((item, i) => {
+      if (!paid[i]) return;
+      const { key, code } = paid[i];
+      const doc = current.get(key);
+      const kind = approvalKind(doc, item.data, item.session, item.phone);
+      const r = spend(doc, { code, kind, session: item.session, phone: item.phone, receiptId: item.receiptId, now });
+      if (!r.ok) { refused.add(i); return; }
+      if (r.changed) { current.set(key, r.doc); changed.add(key); }
+    });
+    for (const key of changed) writeCode(tx, db, key, current.get(key));
+    return refused;
+  });
+}
+
 /** Reads a code document in the caller's transaction (joins its batchGet). */
 export async function readCode(tx, db, key) {
   const snap = await tx.get(codeRef(db, key));
