@@ -62,6 +62,8 @@ import studentsScheduled from '../api/students/scheduled.js';
 import studentsDuplicates from '../api/students/duplicates.js';
 // 015Fixes / 05: Refused payments (one M-Pesa message, one use).
 import studentsMpesa from '../api/students/mpesa.js';
+import platformSetup from '../api/platform/setup.js';
+import platformAdmin from '../api/platform/admin.js';
 import cronScheduledBlocksSweep from '../api/cron/scheduledBlocksSweep.js';
 import cronSmsDeliverySweep from '../api/cron/smsDeliverySweep.js';
 import cronUsageCount from '../api/cron/usageCount.js';
@@ -110,6 +112,8 @@ export const STATIC_ROUTES = {
   '/api/admin/daraja': adminDaraja,
   '/api/admin/modes': adminModes,
   '/api/platform/status': platformStatus,
+  '/api/platform/setup': platformSetup,
+  '/api/platform/admin': platformAdmin,
   // 013Fixes / 09: the school owner manages the school's logins.
   '/api/school/logins': schoolLogins,
   '/api/auth/loginAttempt': authLoginAttempt,

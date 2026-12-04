@@ -63,6 +63,9 @@ export default createHandler({
       path: String(req.url ?? '').split('?')[0],
       timestamp: req.headers[TIMESTAMP_HEADER],
       signature: req.headers[SIGNATURE_HEADER],
+      // 016Fixes / 03: the body-hash signature; the 013Fixes one (GET, no
+      // body) until the console is redeployed (Release B). Remove at 13.
+      allowLegacy: true,
     });
     if (!check.ok) {
       log.warn('Console status request refused', { reason: check.reason });
