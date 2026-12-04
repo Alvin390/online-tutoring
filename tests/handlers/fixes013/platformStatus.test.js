@@ -98,7 +98,9 @@ describe('what it says', () => {
     expect(b.lastPayment).toEqual({ at: Date.parse('2026-11-01T09:00:00Z'), amountKes: 14999, method: 'mpesa', tier: 'gold' });
     expect(b.usage).toMatchObject({ activeStudents: 120, sessions: 2, logins: 3, limits: { activeStudents: 500 }, countedAt: Date.parse('2026-11-26T03:00:00Z') });
     expect(b.sms).toEqual(expect.objectContaining({ available: expect.any(Number), includedLeft: expect.any(Number), topup: expect.any(Number) }));
-    expect(b.modes).toEqual({ payments: 'test', sms: 'real', maintenance: { on: true, until: Date.parse('2026-12-01T09:00:00Z') }, demo: false });
+    expect(b.modes).toEqual({ payments: 'test', sms: 'real', maintenance: { on: true, until: Date.parse('2026-12-01T09:00:00Z') }, demo: false,
+      // 016Fixes / 04
+      suspended: { on: false, since: null } });
     expect(b.mpesa).toEqual({ mode: 'off' });
     expect(b.version).toBeNull(); // no version binding in tests
   });

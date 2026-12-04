@@ -6,6 +6,7 @@ import { subrequestsRemaining, subrequestsSpent, SubrequestBudgetExceeded } from
 import { gmailConfigured, getGmailAccessToken, GmailError } from '../_lib/gmail.js';
 import { MAX_EMAIL_ATTEMPTS, sendReportEmail } from '../_lib/reports.js';
 import { sendPreclassReminders } from '../_lib/preclassReminder.js';
+import { suspendedState } from '../_lib/runtimeModes.js';
 
 /**
  * Report email retries, Gmail keep-alive, orphan screenshot purge —
@@ -156,6 +157,9 @@ export default async function handler(req, res) {
   for (const [name, step] of [
     ['retry', retryEmails], ['keepalive', keepGmailAlive], ['purge', purgeOrphans], ['preclass', sendPreclassReminders],
   ]) {
+    // 016Fixes / 04: suspended — no class alerts to the teacher. Report
+    // emails (to the developer) and the tidy-ups still run.
+    if (name === 'preclass' && suspendedState().on) { result.preclassPaused = 'suspended'; continue; }
     try {
       await step(db, now, log, result);
     } catch (err) {

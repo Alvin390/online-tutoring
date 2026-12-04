@@ -1,7 +1,7 @@
 import { getDb } from './firebaseAdmin.js';
 import { getFlags } from './flags.js';
 import { paystackMode, smsMode } from './mode.js';
-import { maintenanceState, runtimeModes } from './runtimeModes.js';
+import { maintenanceState, runtimeModes, suspendedState } from './runtimeModes.js';
 import { mpesaAvailability } from './mpesaAvailability.js';
 import { sessionClasses } from './sessions.js';
 import { resolveSubjectsByClass } from './subjects.js';
@@ -95,6 +95,8 @@ function publicModes() {
     maintenance: m.on ? { message: m.message, until: m.until } : null,
     // 013Fixes / 35: the DEMO banner for teachers and students.
     demo: runtimeModes().demo?.on === true,
+    // 016Fixes / 04: "This school's account is suspended", without asking.
+    suspended: suspendedState().on ? { message: suspendedState().message } : null,
   };
 }
 

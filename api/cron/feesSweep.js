@@ -8,6 +8,7 @@ import { DEFAULT_FEE_CONFIG } from '../fees/config.js';
 import { runInvoiceGeneration } from '../fees/generateInvoices.js';
 import { tryWriteAudit } from '../_lib/audit.js';
 import { purgeDeletedNotes } from '../_lib/notesPurge.js';
+import { suspendedState } from '../_lib/runtimeModes.js';
 import { schoolPlan } from '../_lib/schoolPlan.js';
 
 /**
@@ -103,7 +104,10 @@ export default async function handler(req, res) {
     // spans several nights — `complete: false` says so explicitly and the
     // cursor picks up where this left off. Invoicing is idempotent per
     // (phone, period), so a resumed run can never double-charge.
-    if (plan.features.invoices === true && now.getUTCDate() === Math.min(feeConfig.billingDayOfMonth ?? 1, 28)) {
+    // 016Fixes / 04: suspended — no invoice run (the teacher can run it by
+    // hand after reactivation); overdue flags still update.
+    if (suspendedState().on) result.invoiceRun = 'paused_suspended';
+    else if (plan.features.invoices === true && now.getUTCDate() === Math.min(feeConfig.billingDayOfMonth ?? 1, 28)) {
       result.invoiceRun = await runInvoiceGeneration({ actor: 'system:cron', log });
       log.info(
         result.invoiceRun.complete

@@ -109,6 +109,10 @@ async function send(method, path, body, { timeoutMs, signal, headers, cache }) {
       if (response.status === 503 && payload?.error?.code === 'maintenance') {
         modesStore.setFromRemote({ ...modesStore.get(), maintenance: { message: payload.error.message ?? null, until: null } });
       }
+      // 016Fixes / 04: suspended by the platform owner — the same, at once.
+      if (response.status === 503 && payload?.error?.code === 'suspended') {
+        modesStore.setFromRemote({ ...modesStore.get(), suspended: { message: payload.error.message ?? null } });
+      }
       throw new ApiError(
         payload?.error?.message ?? 'Request failed. Please try again.',
         { code: payload?.error?.code, status: response.status, path, retryAfter: retryAfterSeconds(response) }

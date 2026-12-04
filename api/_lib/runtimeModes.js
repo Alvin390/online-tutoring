@@ -7,6 +7,8 @@
  *   sms          'real' | 'fake'   (33b)
  *   maintenance  { on, message, until }   (34)
  *   demo         { on, previous }  (35)
+ *   suspended    { on, since, message }  016Fixes / 04: set only by the
+ *                                  owner console (api/platform/admin.js)
  *
  * Read once per isolate every 30 s, by the Worker before each API request and
  * cron run (refreshRuntimeModes), so the many synchronous callers
@@ -52,6 +54,20 @@ export function maintenanceState() {
   if (!m || m.on !== true) return { on: false, message: null, until: null };
   const until = m.until?.toMillis?.() ?? (m.until instanceof Date ? m.until.getTime() : (typeof m.until === 'number' ? m.until : null));
   return { on: true, message: typeof m.message === 'string' && m.message ? m.message : null, until };
+}
+
+const toMs = (t) => t?.toMillis?.() ?? (t instanceof Date ? t.getTime() : (typeof t === 'number' ? t : null));
+
+/**
+ * 016Fixes / 04: suspended by the platform owner, from the cached switches.
+ * Students and teachers are refused (503 `suspended`), scheduled sends wait;
+ * the school's superadmin, webhooks and the status link keep working.
+ * @returns {{ on: boolean, message: string|null, since: number|null }}
+ */
+export function suspendedState() {
+  const s = state.value.suspended;
+  if (!s || s.on !== true) return { on: false, message: null, since: null };
+  return { on: true, message: typeof s.message === 'string' && s.message ? s.message : null, since: toMs(s.since) };
 }
 
 /** Writes switches (merge) and updates this isolate's copy at once. */

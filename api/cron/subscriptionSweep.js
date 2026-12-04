@@ -19,6 +19,7 @@ import { setUserClaims } from '../_lib/claims.js';
 import { invalidatePlanCache } from '../_lib/schoolPlan.js';
 import { readBillingSettings } from '../_lib/billingSettings.js';
 import { sendQueuedReminders } from '../_lib/billingReminders.js';
+import { suspendedState } from '../_lib/runtimeModes.js';
 
 /**
  * Claims self-heal — Phase 13 / 05 D4.
@@ -207,7 +208,11 @@ export default async function handler(req, res) {
     const effective = resolved.changed
       ? { ...sub, status: resolved.status, ...(resolved.rollover ? rolloverFields(resolved.rollover) : {}) }
       : sub;
-    const due = dueReminders(effective, now, settings);
+    // 016Fixes / 04: suspended — no reminders (none marked, so the one due
+    // still goes after reactivation); the status work above still runs.
+    const paused = suspendedState().on;
+    const due = paused ? [] : dueReminders(effective, now, settings);
+    if (paused) result.remindersPaused = 'suspended';
 
     if (due.length > 0) {
       // Every step due is marked, but only the most urgent is emailed: a
@@ -236,7 +241,7 @@ export default async function handler(req, res) {
 
     // Send what is queued (this run's, and earlier failures). Never fails the sweep.
     try {
-      result.emails = await sendQueuedReminders(db, { sub: effective, log, now });
+      if (!paused) result.emails = await sendQueuedReminders(db, { sub: effective, log, now });
     } catch (err) {
       log.error('Reminder emails failed', err);
     }
