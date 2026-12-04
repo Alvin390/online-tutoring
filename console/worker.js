@@ -4,6 +4,8 @@ import { configured, passwordMatches, issueCookie, clearCookie, hasSession } fro
 import { readRegistry, addSchool, editSchool, removeSchool, publicSchool, RegistryError } from './lib/registry.js';
 import { schoolsTable } from './lib/table.js';
 import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
+import { signedPost } from './lib/schoolCall.js';
+import { readAudit, writeAudit } from './lib/consoleAudit.js';
 
 /**
  * The owner console — 013Fixes / 38 (owner suggestion 9). A separate Worker
@@ -110,8 +112,61 @@ async function settings(request, env) {
   }
 }
 
+async function findSchool(env, id) {
+  const school = (await readRegistry(env.CONSOLE_KV)).find((s) => s.id === String(id ?? ''));
+  if (!school) throw new RegistryError(404, 'not_found', 'That school is not listed.');
+  return school;
+}
+
+const LOGIN_EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+
+/**
+ * 016Fixes / 07: change a school's superadmin or developer login. The
+ * password is checked here (typed twice, 12+ characters, not the email), sent
+ * once in the signed request, and never kept, logged or returned.
+ */
+async function logins(request, env) {
+  if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
+  const { body, error } = await readJson(request);
+  if (error) return error;
+  try {
+    const school = await findSchool(env, body?.id);
+    const kind = body?.kind;
+    if (kind !== 'superadmin' && kind !== 'developer') return fail(400, 'bad_kind', 'Which login: superadmin or developer?');
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    const password = typeof body?.password === 'string' ? body.password : '';
+    if (!email && !password) return fail(400, 'nothing_to_change', 'Give a new email, a new password, or both.');
+    if (email && (email.length > 320 || !LOGIN_EMAIL.test(email))) return fail(400, 'bad_email', 'That email does not look right.');
+    if (password) {
+      if (password !== body?.passwordAgain) return fail(400, 'password_mismatch', 'The two passwords are not the same.');
+      if (password.length < 12 || password.length > 256) return fail(400, 'weak_password', 'Use at least 12 characters.');
+      if (email && password.toLowerCase() === email) return fail(400, 'weak_password', 'A password cannot be the email.');
+    }
+    const r = await signedPost(school, env, '/api/platform/admin', {
+      action: kind === 'superadmin' ? 'setSuperadmin' : 'setDeveloper',
+      ...(email ? { email } : {}), ...(password ? { password } : {}),
+    });
+    await writeAudit(env.CONSOLE_KV, {
+      action: `login.${kind}`, school, detail: { email: Boolean(email), password: Boolean(password) }, outcome: r.ok ? 'done' : `refused (${r.status})`,
+    });
+    if (!r.ok) return fail(r.status >= 400 && r.status < 500 ? r.status : 502, r.body?.error?.code ?? 'school_refused', r.error ?? 'The school refused.');
+    return json(200, { ok: true, kind, email: r.body?.email ?? null });
+  } catch (err) {
+    if (err instanceof RegistryError) return fail(err.status, err.code, err.message);
+    throw err;
+  }
+}
+
+async function audit(request, env) {
+  if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
+  return json(200, { entries: await readAudit(env.CONSOLE_KV) });
+}
+
 /** Routes for the signed-in console. */
-export const API_ROUTES = { '/api/registry': registry, '/api/schools': schools, '/api/settings': settings };
+export const API_ROUTES = {
+  '/api/registry': registry, '/api/schools': schools, '/api/settings': settings,
+  '/api/logins': logins, '/api/audit': audit,
+};
 
 export async function handle(request, env, ctx) {
   const { pathname } = new URL(request.url);

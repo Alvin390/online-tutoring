@@ -1,5 +1,5 @@
 import { createHandler } from '../_lib/handler.js';
-import { getDb } from '../_lib/firebaseAdmin.js';
+import { getDb, getAdminAuth } from '../_lib/firebaseAdmin.js';
 import { ApiError } from '../_lib/errors.js';
 import { verifyConsoleRequest, TIMESTAMP_HEADER, SIGNATURE_HEADER } from '../_lib/consoleSignature.js';
 import { publicProjection } from '../_lib/subscription.js';
@@ -22,9 +22,27 @@ import { workerVersion } from '../_lib/requestContext.js';
  * - An explicit allowlist: never a student, a phone, an email, a payment code
  *   or reference, a Paystack code, the owner's id, or the maintenance message
  *   (owner free text).
+ * - 016Fixes / 07: `logins` — the superadmin's, the developer's and the
+ *   school owner's login EMAILS (nothing else about them), for the console's
+ *   logins panel. Only to the current signature (the body-hash one), never
+ *   to the 013 GET signature.
  * - Reads only what is stored (no recount, no credit grant): it writes nothing
  *   but the rate limiter's counter. Answers during maintenance.
  */
+
+/** 016Fixes / 07: the three logins' emails (null when unknown). Never throws. */
+async function loginEmails(db, sub) {
+  const auth = getAdminAuth();
+  const emailOf = async (uid) => (uid ? (await auth.getUser(uid).catch(() => null))?.email ?? null : null);
+  const platform = (await db.doc('config/platform').get().catch(() => null))?.data?.() ?? {};
+  let superUid = platform.superadminUid ?? null;
+  if (!superUid) {
+    const supers = await db.collection('users').where('role', '==', 'superadmin').limit(2).get().catch(() => null);
+    if (supers?.size === 1) superUid = supers.docs[0].id;
+  }
+  const [superadmin, owner] = await Promise.all([emailOf(superUid), emailOf(sub?.ownerUid ?? null)]);
+  return { superadmin, developer: platform.devLoginEmail ?? null, owner };
+}
 
 const ms = (t) => (t == null ? null : t.toMillis?.() ?? (t instanceof Date ? t.getTime() : (typeof t === 'number' ? t : null)));
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -86,8 +104,10 @@ export default createHandler({
     const proj = sub ? publicProjection(sub, settings) : null;
     const credits = await peekCredits(db, ctx).catch(() => null);
     const m = maintenanceState();
+    const logins = check.legacy ? undefined : await loginEmails(db, sub);
 
     return {
+      ...(logins ? { logins } : {}),
       school: { name: setupSnap.exists ? (setupSnap.data().schoolName ?? null) : null },
       plan: proj ? {
         tier: proj.tier, status: proj.status, comp: proj.comp, renewalMode: proj.renewalMode,

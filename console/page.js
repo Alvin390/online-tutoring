@@ -87,6 +87,19 @@ export function pageHtml(nonce) {
       </form>
       <p id="registry-error" class="bad" role="alert"></p>
       <ul id="registry" class="muted"></ul>
+      <form id="logins-form" class="card" hidden autocomplete="off">
+        <h2 id="logins-title">Logins</h2>
+        <p class="muted" id="logins-current"></p>
+        <div class="edit">
+          <label>Which login<select id="l-kind"><option value="superadmin">Superadmin</option><option value="developer">Developer</option></select></label>
+          <label>New email (optional)<input id="l-email" type="email" maxlength="320" autocomplete="off"></label>
+          <label>New password (optional, 12+ characters)<input id="l-pass" type="password" maxlength="256" autocomplete="new-password"></label>
+          <label>New password again<input id="l-pass2" type="password" maxlength="256" autocomplete="new-password"></label>
+        </div>
+        <p class="muted">The school owner manages their own login and staff in the school's dashboard. Passwords are sent once to the school and never kept here.</p>
+        <div class="row"><button type="submit">Save login</button><button type="button" id="logins-cancel" class="link">Close</button></div>
+        <p id="logins-note" role="status"></p>
+      </form>
       <form id="edit-form" class="card" hidden>
         <h2 id="edit-title">Edit</h2>
         <div class="edit">
@@ -137,6 +150,9 @@ export function pageHtml(nonce) {
       const ed = document.createElement('button'); ed.className = 'link'; ed.textContent = 'Edit';
       ed.onclick = () => openEdit(s);
       li.appendChild(ed); li.appendChild(document.createTextNode(' '));
+      const lg = document.createElement('button'); lg.className = 'link'; lg.textContent = 'Logins';
+      lg.onclick = () => openLogins(s);
+      li.appendChild(lg); li.appendChild(document.createTextNode(' '));
       const rm = document.createElement('button'); rm.className = 'link'; rm.textContent = 'Remove';
       rm.onclick = async () => { if (!confirm('Remove ' + s.name + ' from the console?')) return; await post('/api/registry', { action: 'remove', id: s.id }); await refreshAll(); };
       li.appendChild(rm); ul.appendChild(li);
@@ -165,6 +181,33 @@ export function pageHtml(nonce) {
     const res = await post('/api/registry', body);
     if (!res.ok) { $('edit-error').textContent = (await res.json().catch(() => ({}))).error?.message || 'That did not work.'; return; }
     $('edit-form').hidden = true; editing = null; await refreshAll();
+  };
+
+  let loginsFor = null;
+  function showCurrentLogins() {
+    const row = lastRows.find((r) => r.id === loginsFor) || {};
+    const l = row.logins || {};
+    $('logins-current').textContent = 'Superadmin: ' + (l.superadmin || 'unknown') + ' \u00b7 Developer: ' + (l.developer || 'none') + ' \u00b7 School owner: ' + (l.owner || 'unknown') + (row.logins ? '' : ' (refresh the table to read them)');
+  }
+  function openLogins(s) {
+    loginsFor = s.id; $('logins-title').textContent = 'Logins \u2014 ' + s.name; $('logins-note').textContent = '';
+    $('l-email').value = ''; $('l-pass').value = ''; $('l-pass2').value = '';
+    showCurrentLogins(); $('logins-form').hidden = false;
+  }
+  $('logins-cancel').onclick = () => { $('logins-form').hidden = true; loginsFor = null; };
+  $('logins-form').onsubmit = async (e) => {
+    e.preventDefault(); const note = $('logins-note'); note.className = ''; note.textContent = '';
+    const email = $('l-email').value.trim(); const p1 = $('l-pass').value; const p2 = $('l-pass2').value;
+    if (!email && !p1) { note.className = 'bad'; note.textContent = 'Give a new email, a new password, or both.'; return; }
+    if (p1 && p1 !== p2) { note.className = 'bad'; note.textContent = 'The two passwords are not the same.'; return; }
+    if (p1 && p1.length < 12) { note.className = 'bad'; note.textContent = 'Use at least 12 characters.'; return; }
+    const body = { id: loginsFor, kind: $('l-kind').value, ...(email ? { email } : {}), ...(p1 ? { password: p1, passwordAgain: p2 } : {}) };
+    $('l-pass').value = ''; $('l-pass2').value = '';
+    const res = await post('/api/logins', body);
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { note.className = 'bad'; note.textContent = (j.error && j.error.message) || 'That did not work.'; return; }
+    note.className = 'ok'; note.textContent = 'Saved' + (j.email ? ' (' + j.email + ')' : '') + '.';
+    $('l-email').value = ''; await loadTable(); showCurrentLogins();
   };
 
   let lastRows = [];

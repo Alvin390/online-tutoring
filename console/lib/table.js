@@ -84,6 +84,8 @@ export function rowFor(school, result, now = Date.now()) {
     modes: modes.text,
     modesClass: modes.cls,
     version: st.version?.tag || (st.version?.id ? String(st.version.id).slice(0, 8) : '—'),
+    // 016Fixes / 07: the logins' emails, for the logins panel (not the digest).
+    logins: st.logins ?? null,
   };
 }
 
