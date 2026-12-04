@@ -369,7 +369,8 @@ async function opsJob(request, env) {
   }
   const school = all.find((s) => s.id === job.schoolId);
   if (!school) return fail(409, 'gone', 'That school is no longer listed.');
-  const out = { id: job.id, kind: job.kind, ...view(school) };
+  const { id: schoolId, ...rest } = view(school);
+  const out = { ...rest, schoolId, id: job.id, kind: job.kind };
   if (job.kind === 'provision') out.consoleSecret = school.secret ? openSecret(env, school.secret) : null;
   if (job.kind === 'delete') out.pilotConfirmed = job.pilotConfirmed === true;
   return json(200, { job: out });

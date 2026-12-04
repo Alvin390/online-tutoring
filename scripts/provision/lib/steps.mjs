@@ -12,6 +12,9 @@ export function safeDetail(err) {
   return String(err?.message ?? err ?? '')
     .replace(/(ya29\.|1\/\/|sk_(live|test)_|eyJ)[A-Za-z0-9._\-/+=]+/g, '***')
     .replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '***')
+    // Long hex (console secrets, keys) and long base64 (encryption keys).
+    .replace(/\b[0-9a-fA-F]{32,}\b/g, '***')
+    .replace(/[A-Za-z0-9+/]{40,}={0,2}/g, '***')
     .slice(0, 400);
 }
 

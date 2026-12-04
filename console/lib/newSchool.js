@@ -10,7 +10,8 @@ import { RegistryError } from './registry.js';
  */
 
 export const TIERS = Object.freeze(['bronze', 'silver', 'gold']);
-export const METHODS = Object.freeze(['cash', 'mpesa', 'bank', 'platform']);
+// The school's PAYMENT_METHODS (api/_lib/payments.js; tests/unit/console/newSchool.test.js checks they agree).
+export const METHODS = Object.freeze(['mpesa', 'cash', 'bank']);
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 // ot-<slug>-<4> must fit Google's 30 characters; the Worker name is the slug.
 export const NEW_SLUG = /^[a-z][a-z0-9-]{1,20}[a-z0-9]$/;

@@ -26,7 +26,8 @@ try {
   const { job } = await api.job(jobId);
   if (job?.kind !== 'provision') throw new Error('not a provisioning job');
   mask(job.consoleSecret);
-  if (!/^ot-[a-z0-9-]{4,26}$/.test(job.projectId) || !job.workerName || !/^https:\/\//.test(job.url)) throw new Error('the job is incomplete');
+  // The console makes ot-<slug ≤22>-<4>: at most 30 characters, Google's limit.
+  if (!/^ot-[a-z0-9-]{4,27}$/.test(job.projectId) || !job.workerName || !/^https:\/\//.test(job.url)) throw new Error('the job is incomplete');
   const configPath = 'wrangler.school.json';
   writeFileSync(configPath, JSON.stringify(schoolWranglerConfig(readFileSync('wrangler.jsonc', 'utf8'), { workerName: job.workerName }), null, 1));
   const gc = await google();

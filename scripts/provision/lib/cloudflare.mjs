@@ -7,7 +7,8 @@ import { execFileSync } from 'node:child_process';
  */
 export function wranglerRunner({ cwd = process.cwd(), env = process.env } = {}) {
   return (args, { input } = {}) => execFileSync('npx', ['wrangler', ...args], {
-    cwd, env, encoding: 'utf8', shell: process.platform === 'win32', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024,
+    cwd, env: { ...env, CI: 'true' }, encoding: 'utf8', shell: process.platform === 'win32', input: input ?? '', stdio: ['pipe', 'pipe', 'pipe'],
+    maxBuffer: 32 * 1024 * 1024, timeout: 5 * 60_000, killSignal: 'SIGKILL',
   });
 }
 
@@ -38,10 +39,14 @@ export function cloudflare(run) {
         .sort((a, b) => String(b.created).localeCompare(String(a.created)));
     },
     rollback(name, versionId, message) {
-      run(['rollback', versionId, '--name', name, '--message', JSON.stringify(message ?? 'fleet rollback'), '--yes']);
+      run(['rollback', versionId, '--name', name, '--message', String(message ?? 'fleet rollback').replace(/[^\w .:;,()-]/g, ' '), '--yes']);
     },
-    /** Deletes the Worker; false when it was already gone. */
+    /**
+     * Deletes the Worker; false when it was already gone. Existence is checked
+     * first: wrangler's delete of a missing Worker can wait on a prompt.
+     */
     remove(name) {
+      if (this.secretNames(name) === null) return false;
       try {
         run(['delete', name, '--force'], { input: 'y\n' });
         return true;

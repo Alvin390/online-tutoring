@@ -87,7 +87,8 @@ export async function verifyOps(request, env, { now = Date.now() } = {}) {
   const raw = request.method === 'GET' ? '' : await request.text();
   if (raw.length > 20_000) return { ok: false, status: 413, code: 'too_large' };
   const check = verifyConsoleRequest(env.PROVISION_SECRET, {
-    method: request.method, host: url.host, path: url.pathname,
+    // Path AND query: the job id is in the query, so a signature is for one job.
+    method: request.method, host: url.host, path: `${url.pathname}${url.search}`,
     timestamp: request.headers.get('x-console-timestamp'), signature: request.headers.get('x-console-signature'), body: raw, now,
   });
   if (!check.ok) return { ok: false, status: 401, code: 'unauthorized' };
