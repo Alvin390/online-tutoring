@@ -56,16 +56,24 @@
   // mpesaReconcile every ten minutes. Cloudflare allows any interval, including
   // on the free plan.
   //
-  // MUST stay in step with CRON_SCHEDULE_TO_SWEEP in worker/index.js —
-  // Cloudflare passes these strings back verbatim to identify which fired.
+  // 016Fixes / 02: ONE trigger per school (the free plan allows 5 per
+  // account). Every minute the Worker runs the groups that are due (the table
+  // CRON_SCHEDULE_TO_SWEEP in worker/index.js: hourly, 02:00 UTC, every ten
+  // minutes, every minute). After changing this, run `wrangler triggers
+  // deploy` (versions upload does not apply triggers).
   "triggers": {
     "crons": [
-      "0 * * * *",
-      "0 2 * * *",
-      "*/10 * * * *",
       "* * * * *"
     ]
   },
+
+  // 016Fixes / 02: this Worker bound to itself, so each group of sweeps due in
+  // the same minute runs in its OWN invocation (its own subrequest and CPU
+  // budget), as when each group was its own trigger. A new school's copy
+  // names its own Worker here.
+  "services": [
+    { "binding": "SELF", "service": "online-tutoring" }
+  ],
 
   // Workers Logs. Needed to see a sweep that exceeded the free plan's 10ms CPU
   // ceiling; without it that failure is invisible.

@@ -3,6 +3,7 @@ import { resolveRoute, CRON_HANDLERS } from './routes.js';
 import { refreshRuntimeModes } from '../api/_lib/runtimeModes.js';
 import { runWithSubrequestBudget } from '../api/_lib/firestoreRest.js';
 import { runInRequestContext } from '../api/_lib/requestContext.js';
+import { safeCompare } from '../api/_lib/crypto.js';
 
 /**
  * Cloudflare Worker entry point — Phase 12 D6.
@@ -10,7 +11,7 @@ import { runInRequestContext } from '../api/_lib/requestContext.js';
  * Replaces Vercel's filesystem routing and Vercel Cron. Two entry points:
  *
  *   fetch()      every /api/* request, via the route table in ./routes.js
- *   scheduled()  the three cron triggers declared in wrangler.jsonc
+ *   scheduled()  the one cron trigger declared in wrangler.jsonc (016Fixes / 02)
  *
  * Static assets are served by Cloudflare directly and never reach this code —
  * `run_worker_first: ["/api/*"]` in wrangler.jsonc is what draws that line, and
@@ -98,8 +99,9 @@ export default {
       runInRequestContext(contextFor(ctx, env), () => handleFetch(request, env, ctx)));
   },
 
-  // One context around every sweep on a trigger: they share the invocation's
-  // budget (Phase 13 / 06), and each checks what is left.
+  // One context around every sweep run in this invocation: they share its
+  // budget (Phase 13 / 06), and each checks what is left. 016Fixes / 02: when
+  // several groups are due, each goes to its own invocation (SELF).
   scheduled(controller, env, ctx) {
     return runWithSubrequestBudget(budget(), () =>
       runInRequestContext(contextFor(ctx), () => handleScheduled(controller, env, ctx)));
@@ -129,6 +131,13 @@ async function handleFetch(request, env, ctx) {
   if (!url.pathname.startsWith('/api/')) {
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return jsonError(404, 'not_found', 'Not found.');
+  }
+
+  // 016Fixes / 02: one group of sweeps, in its own invocation (sent by the
+  // every-minute trigger through the SELF binding; the cron secret).
+  if (url.pathname === CRON_GROUP_PATH) {
+    await refreshRuntimeModes();
+    return runGroupRequest(request, url);
   }
 
   const route = resolveRoute(url.pathname);
@@ -176,24 +185,58 @@ async function handleFetch(request, env, ctx) {
 }
 
 /**
- * Cron triggers.
+ * Cron triggers — 016Fixes / 02: ONE trigger, every minute.
  *
- * The three sweeps keep their HTTP routes and their CRON_SECRET check, so a
- * teacher or an operator can still run one by hand and the Phase 11
- * monitoring is unchanged. Rather than duplicate each sweep's body, this
- * synthesises the request those handlers already expect — one code path,
- * exercised identically whether it fires from cron or from curl.
+ * Cloudflare's free plan allows 5 cron triggers per ACCOUNT, and every school
+ * is its own Worker, so each school gets one. The groups of sweeps that used
+ * to be four triggers are the table below, keyed by their old expressions;
+ * each minute runs the groups whose expression matches (UTC, as Cloudflare).
  *
- * `controller.cron` is the exact expression string from wrangler.jsonc, so
- * the mapping below must stay in step with the `triggers.crons` array.
+ * Each group keeps its OWN invocation, as when it was its own trigger: the
+ * free plan's 50 subrequests and its CPU time are per invocation, and the
+ * 02:00 fee sweep must not share its budget with five other sweeps. So when
+ * two or more groups are due, each is sent to a new invocation of this Worker
+ * through the SELF service binding (POST /api/cron/group, the cron secret);
+ * one group alone (most minutes) runs in place, exactly as before.
+ *
+ * The sweeps keep their HTTP routes and their CRON_SECRET check, so an
+ * operator can still run one by hand; this synthesises the request those
+ * handlers already expect — one code path, from cron or from curl.
+ *
+ * A legacy trigger string (the old four, e.g. right after a rollback) still
+ * runs its own group.
  */
+const EVERY_MINUTE = '* * * * *';
+const CRON_GROUP_PATH = '/api/cron/group';
+
+function fieldMatches(field, value) {
+  if (field === '*') return true;
+  const step = /^\*\/(\d+)$/.exec(field);
+  if (step) return value % Number(step[1]) === 0;
+  return /^\d+$/.test(field) && Number(field) === value;
+}
+
+/** Whether a group's expression (minute and hour fields; the rest are '*') is due at `at` (UTC). */
+export function cronMatches(expr, at) {
+  const [minute, hour] = expr.split(' ');
+  return fieldMatches(minute, at.getUTCMinutes()) && fieldMatches(hour, at.getUTCHours());
+}
+
+/** The groups due at `at`, in table order. */
+export function dueGroups(at) {
+  return Object.keys(CRON_SCHEDULE_TO_SWEEP).filter((expr) => cronMatches(expr, at));
+}
+
 async function handleScheduled(controller, env, ctx) {
-  const names = [CRON_SCHEDULE_TO_SWEEP[controller.cron] ?? []].flat();
-  if (names.length === 0) {
+  const at = new Date(Number.isFinite(controller?.scheduledTime) ? controller.scheduledTime : Date.now());
+  const groups = controller?.cron === EVERY_MINUTE
+    ? dueGroups(at)
+    : (CRON_SCHEDULE_TO_SWEEP[controller?.cron] ? [controller.cron] : []);
+  if (groups.length === 0) {
     console.error(JSON.stringify({
       level: 'error',
       msg: 'Cron fired with no matching sweep — check wrangler.jsonc triggers',
-      cron: controller.cron,
+      cron: controller?.cron,
     }));
     return;
   }
@@ -206,7 +249,7 @@ async function handleScheduled(controller, env, ctx) {
     console.error(JSON.stringify({
       level: 'error',
       msg: 'CRON_SECRET is not set — scheduled sweep cannot authorise itself',
-      sweep: names.join(','),
+      sweep: groups.map((g) => [CRON_SCHEDULE_TO_SWEEP[g]].flat().join(',')).join(';'),
     }));
     return;
   }
@@ -214,11 +257,62 @@ async function handleScheduled(controller, env, ctx) {
   // 013Fixes / 33: the crons see the same mode switches as requests.
   await refreshRuntimeModes();
 
-  // Sweeps sharing a trigger run in order, in ONE invocation, so they share
-  // the subrequest budget armed above — each checks what is left.
-  for (const name of names) {
-    await runSweep(name, secret);
+  const self = env?.SELF;
+  if (groups.length > 1 && typeof self?.fetch === 'function') {
+    // Each group in its own invocation, in parallel (as the four triggers fired).
+    await Promise.allSettled(groups.map((group) => dispatchGroup(self, group, secret)));
+    return;
   }
+
+  // One group (or no SELF binding: tests, local dev): in place, in order.
+  for (const group of groups) await runGroup(group, secret);
+}
+
+/** Sends one group to a new invocation; if the binding itself fails, runs it here. */
+async function dispatchGroup(self, group, secret) {
+  let response;
+  try {
+    response = await self.fetch(new Request(`https://self${CRON_GROUP_PATH}?cron=${encodeURIComponent(group)}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+    }));
+  } catch (err) {
+    // The request never reached the other invocation: nothing ran there.
+    console.error(JSON.stringify({ level: 'error', msg: 'Cron group dispatch failed; running it here', group, error: String(err?.message ?? err) }));
+    await runGroup(group, secret);
+    return;
+  }
+  if (!response.ok) {
+    // It reached the group route, which answered with an error: not re-run
+    // (the sweeps may have run). Loud, so it is seen.
+    console.error(JSON.stringify({ level: 'error', msg: 'Cron group answered with an error', group, status: response.status }));
+  }
+}
+
+/** Runs one group's sweeps in order, here. Returns each sweep's status. */
+async function runGroup(group, secret) {
+  const names = [CRON_SCHEDULE_TO_SWEEP[group] ?? []].flat();
+  const statuses = [];
+  for (const name of names) statuses.push(await runSweep(name, secret));
+  return { ran: names, statuses };
+}
+
+/** POST /api/cron/group?cron=<expr>: one group, in this (new) invocation. */
+async function runGroupRequest(request, url) {
+  const secret = process.env.CRON_SECRET;
+  const header = request.headers.get('authorization') ?? '';
+  const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (request.method !== 'POST') return jsonError(405, 'method_not_allowed', 'POST only.');
+  if (!secret || !bearer || !safeCompare(bearer, secret)) return jsonError(401, 'unauthorized', 'Unauthorized.');
+  const group = url.searchParams.get('cron') ?? '';
+  if (!Object.prototype.hasOwnProperty.call(CRON_SCHEDULE_TO_SWEEP, group)) {
+    return jsonError(400, 'unknown_group', 'No such group of sweeps.');
+  }
+  const result = await runGroup(group, secret);
+  return applySecurityHeaders(new Response(JSON.stringify({ group, ...result }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  }));
 }
 
 /** Runs one sweep through its HTTP handler with a synthesised request. */
@@ -247,6 +341,7 @@ async function runSweep(name, secret) {
       status: res.statusCode,
       result: payload.slice(0, 500),
     }));
+    return res.statusCode;
   } catch (err) {
     console.error(JSON.stringify({
       level: 'error',
@@ -254,15 +349,16 @@ async function runSweep(name, secret) {
       sweep: name,
       error: String(err?.stack ?? err),
     }));
+    return 500;
   }
 }
 
 /**
- * Cron expression -> sweep name.
+ * Group (its schedule, as a cron expression) -> sweeps, in order.
  *
- * MUST match `triggers.crons` in wrangler.jsonc exactly, character for
- * character — Cloudflare passes the expression string back verbatim. A
- * mismatch logs loudly above rather than failing silently.
+ * 016Fixes / 02: these were the four triggers; wrangler.jsonc now has one
+ * ('* * * * *') and each minute runs the groups whose expression matches.
+ * Only the minute and hour fields may be set (dueGroups reads those).
  */
 const CRON_SCHEDULE_TO_SWEEP = {
   // hourly — subscription state and reminders; then (013Fixes / 11) the usage
