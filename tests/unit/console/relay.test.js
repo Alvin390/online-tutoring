@@ -104,6 +104,13 @@ describe('the Paystack relay', () => {
     expect(log[0].event).toBe('charge.success');
   });
 
+  it('a failed log write does not change the answer (the schools have the event)', async () => {
+    env.CONSOLE_KV.put = async () => { throw new Error('KV PUT failed: 429 Too Many Requests'); };
+    const res = await hook();
+    expect(res.status).toBe(200);
+    expect(calls).toHaveLength(2);
+  });
+
   it('only POST; through the Worker without a session; the log page needs one', async () => {
     vi.stubGlobal('fetch', vi.fn(fakeFetch));
     const ctx = { waitUntil: () => {} };

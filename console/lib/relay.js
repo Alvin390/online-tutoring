@@ -14,6 +14,11 @@ import { readRegistry } from './registry.js';
  *   3. 200 when every school answered 2xx or 4xx (4xx = not mine / wrong
  *      mode: final); 500 when one timed out or answered 5xx, so Paystack
  *      retries (schools that have the event drop the repeat).
+ *      Known trade-off: a school's 409 wrong_mode exists so Paystack retries
+ *      an event that reached an isolate still on the old mode (≤ 30 s after a
+ *      mode switch). Through the relay it is final, because test events also
+ *      reach schools on live (and the other way round) and must not retry
+ *      forever. So switch a school's Paystack mode outside payment hours.
  *
  * The delivery log (KV "relayLog", the last 200) keeps the event id, type,
  * reference and each school's answer — never the payload or the customer.
@@ -98,8 +103,14 @@ export async function relayWebhook(request, env, { fetchImpl = (...a) => fetch(.
     results,
     answered: retry ? 500 : 200,
   };
-  const log = await readRelayLog(env.CONSOLE_KV);
-  await env.CONSOLE_KV.put(LOG_KEY, JSON.stringify([entry, ...log].slice(0, RELAY_LOG_KEEP)));
+  // The log never changes Paystack's answer: the schools already have the
+  // event. (KV allows ~1 write/s per key, so two events together can 429.)
+  try {
+    const log = await readRelayLog(env.CONSOLE_KV);
+    await env.CONSOLE_KV.put(LOG_KEY, JSON.stringify([entry, ...log].slice(0, RELAY_LOG_KEEP)));
+  } catch (err) {
+    console.warn(JSON.stringify({ level: 'warn', msg: 'Relay log not written', error: String(err?.message ?? err).slice(0, 200) }));
+  }
   console.log(JSON.stringify({ level: retry ? 'warn' : 'info', msg: 'Relay delivered', event: entry.event, schools: results.length, retry }));
   return reply(retry ? 500 : 200, { ok: !retry, delivered: results.length });
 }
