@@ -100,7 +100,14 @@ export async function initMonitoring() {
     release: releaseName(import.meta.env.VITE_APP_VERSION, import.meta.env.VITE_APP_COMMIT),
     // Which Workers Builds branch made this build: a preview and master are
     // told apart without Sentry's `dist`, which source-map uploads must match.
-    initialScope: { tags: { build_branch: import.meta.env.VITE_APP_BRANCH || 'local' } },
+    // 016Fixes / 01: one build for every school, so each error says which
+    // school's address it came from.
+    initialScope: {
+      tags: {
+        build_branch: import.meta.env.VITE_APP_BRANCH || 'local',
+        school: typeof window !== 'undefined' ? window.location.hostname : 'unknown',
+      },
+    },
 
     integrations: [
       // Console output as structured logs.

@@ -8,6 +8,7 @@ import { resolveSubjectsByClass } from './subjects.js';
 
 /**
  * Public bootstrap data and its per-isolate cache — Phase 13 / 08 A1.
+ * 016Fixes / 01: `firebase`, the school's web settings (see firebaseWebSettings).
  * Served by api/public/bootstrap.js; cleared by invalidateSession() on every
  * session write.
  *
@@ -49,7 +50,36 @@ async function load() {
     .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
   // 013Fixes / 30b: `demo` — the screen says a demo payment doesn't pay fees.
   // 013Fixes / 33-35: the mode switches the screens show (banners).
-  return { flags, sessions, payments: { mpesa: mpesa.available, demo: mpesa.available && mpesa.demo === true }, modes: publicModes() };
+  return {
+    flags, sessions, payments: { mpesa: mpesa.available, demo: mpesa.available && mpesa.demo === true }, modes: publicModes(),
+    firebase: firebaseWebSettings(),
+  };
+}
+
+/**
+ * 016Fixes / 01: one build for every school. The school's Firebase WEB
+ * settings (public by design: every Firebase web page carries them), set per
+ * Worker as FIREBASE_WEB_*. Only these fields, and only when the four the SDK
+ * needs are all there: a half config is null, never a mix of two projects.
+ */
+const WEB_SETTINGS = {
+  apiKey: 'FIREBASE_WEB_API_KEY',
+  authDomain: 'FIREBASE_WEB_AUTH_DOMAIN',
+  projectId: 'FIREBASE_WEB_PROJECT_ID',
+  appId: 'FIREBASE_WEB_APP_ID',
+  messagingSenderId: 'FIREBASE_WEB_MESSAGING_SENDER_ID',
+  storageBucket: 'FIREBASE_WEB_STORAGE_BUCKET',
+  measurementId: 'FIREBASE_WEB_MEASUREMENT_ID',
+};
+const WEB_REQUIRED = ['apiKey', 'authDomain', 'projectId', 'appId'];
+
+export function firebaseWebSettings(env = process.env) {
+  const out = {};
+  for (const [key, name] of Object.entries(WEB_SETTINGS)) {
+    const value = typeof env[name] === 'string' ? env[name].trim() : '';
+    if (value) out[key] = value;
+  }
+  return WEB_REQUIRED.every((key) => out[key]) ? out : null;
 }
 
 /**
