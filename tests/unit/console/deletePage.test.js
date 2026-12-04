@@ -18,7 +18,7 @@ async function loadPage() {
   const html = pageHtml('n');
   document.documentElement.innerHTML = html.slice(html.indexOf('<head>'), html.lastIndexOf('</html>'));
   vi.stubGlobal('fetch', vi.fn(async (path) => {
-    const body = path === '/api/registry' ? { schools: SCHOOLS } : path === '/api/schools' ? { rows: [], checkedAt: 0 } : {};
+    const body = path === '/api/registry' ? { schools: SCHOOLS } : path === '/api/schools' ? { rows: [], checkedAt: 0 } : path === '/api/relay' ? { entries: [] } : {};
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   }));
   const script = html.slice(html.indexOf('<script'), html.lastIndexOf('</script>')).replace(/^<script[^>]*>/, '');

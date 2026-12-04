@@ -145,6 +145,12 @@ export function pageHtml(nonce) {
       </form>
     </div>
 
+    <div class="card" id="relay-card">
+      <h2>Payments relay</h2>
+      <p class="muted">Paystack's events, passed on to every school (the last 200). Each school keeps only its own.</p>
+      <div class="scroll"><table aria-label="Relay log"><thead><tr><th>When</th><th>Mode</th><th>Event</th><th>Reference</th><th>Schools</th><th>Paystack told</th></tr></thead><tbody id="relay-rows"></tbody></table></div>
+    </div>
+
     <div class="card" id="digest-card">
       <h2>Daily digest</h2>
       <form id="digest-form" class="row">
@@ -331,7 +337,22 @@ export function pageHtml(nonce) {
     $('digest-note').textContent = s.digestTo ? 'Sent every morning (Nairobi) to ' + s.digestTo + '.' : 'No address yet: the daily digest is not sent.';
   }
 
-  async function refreshAll() { if (await loadRegistry()) { show(true); await Promise.all([loadTable(), loadDigest()]); } }
+  async function loadRelay() {
+    const res = await fetch('/api/relay', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const entries = (await res.json()).entries || [];
+    const body = $('relay-rows'); body.textContent = '';
+    for (const e of entries.slice(0, 50)) {
+      const tr = document.createElement('tr');
+      cell(tr, new Date(e.at).toLocaleString()); cell(tr, e.mode); cell(tr, e.event || '?'); cell(tr, e.reference || '');
+      cell(tr, (e.results || []).map((r) => r.name + ': ' + (r.status || r.error)).join(', ') || 'no school');
+      cell(tr, String(e.answered), e.answered === 200 ? 'ok' : 'bad');
+      body.appendChild(tr);
+    }
+    if (!entries.length) { const tr = document.createElement('tr'); cell(tr, 'Nothing relayed yet.').colSpan = 6; body.appendChild(tr); }
+  }
+
+  async function refreshAll() { if (await loadRegistry()) { show(true); await Promise.all([loadTable(), loadDigest(), loadRelay()]); } }
 
   $('signin-form').onsubmit = async (e) => {
     e.preventDefault(); $('signin-error').textContent = '';

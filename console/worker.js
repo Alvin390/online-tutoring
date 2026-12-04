@@ -6,6 +6,7 @@ import { schoolsTable } from './lib/table.js';
 import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
 import { signedPost } from './lib/schoolCall.js';
 import { readAudit, writeAudit } from './lib/consoleAudit.js';
+import { relayWebhook, readRelayLog, RELAY_PATH } from './lib/relay.js';
 
 /**
  * The owner console — 013Fixes / 38 (owner suggestion 9). A separate Worker
@@ -21,6 +22,9 @@ import { readAudit, writeAudit } from './lib/consoleAudit.js';
  *                        016Fixes / 06: v2 details; secrets never in or out)
  *   GET  /api/schools    one row per school, checked now  (session; 38b)
  *   GET/POST /api/settings  the daily digest's address   (session; 38c)
+ *   POST /paystack/webhook  016Fixes / 09: the Paystack relay (Paystack's
+ *                        signature, no session; console/lib/relay.js)
+ *   GET  /api/relay      the relay's delivery log      (session)
  *   scheduled            the daily digest (console/lib/digest.js)
  */
 
@@ -214,6 +218,11 @@ async function deleteRequest(request, env) {
   }
 }
 
+async function relayLog(request, env) {
+  if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
+  return json(200, { entries: await readRelayLog(env.CONSOLE_KV) });
+}
+
 async function audit(request, env) {
   if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
   return json(200, { entries: await readAudit(env.CONSOLE_KV) });
@@ -223,12 +232,14 @@ async function audit(request, env) {
 export const API_ROUTES = {
   '/api/registry': registry, '/api/schools': schools, '/api/settings': settings,
   '/api/logins': logins, '/api/audit': audit, '/api/suspension': suspension, '/api/delete': deleteRequest,
+  '/api/relay': relayLog,
 };
 
 export async function handle(request, env, ctx) {
   const { pathname } = new URL(request.url);
   if (pathname === '/' && request.method === 'GET') return page();
   if (pathname === '/login' && request.method === 'POST') return login(request, env);
+  if (pathname === RELAY_PATH) return relayWebhook(request, env);
   if (pathname === '/logout' && request.method === 'POST') return json(200, { ok: true }, { 'set-cookie': clearCookie() });
   if (pathname.startsWith('/api/')) {
     if (!hasSession(request, env)) return fail(401, 'signed_out', 'Sign in first.');
