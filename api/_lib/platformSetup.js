@@ -174,8 +174,10 @@ export async function runSetup(body, { now = Date.now(), log }) {
 
 /**
  * Changes the superadmin's or developer's login: the email and/or password.
- * The login is the one the setup made (config/platform), else the one with
- * the given email and the right role, else a new one (email and password).
+ * The login is the one the setup made (config/platform); else, on a school
+ * set up before the console (the pilot), the school's one superadmin (409
+ * when there are several) or its developer login (devLoginEmail); else the
+ * one with the given email and the right role; else a new one.
  */
 export async function setLogin(kind, { email, password }, { log }) {
   const db = getDb();
@@ -188,6 +190,11 @@ export async function setLogin(kind, { email, password }, { log }) {
   let uid = platform[uidField] ?? null;
   let user = uid ? await auth.getUser(uid).catch(() => null) : null;
   if (!user && kind === 'developer' && platform.devLoginEmail) user = await getUserByEmail(platform.devLoginEmail);
+  if (!user && kind === 'superadmin') {
+    const supers = await db.collection('users').where('role', '==', 'superadmin').limit(3).get();
+    if (supers.size > 1) throw new ApiError(409, 'several_superadmins', 'This school has more than one superadmin login; change it in the school instead.');
+    if (supers.size === 1) user = await auth.getUser(supers.docs[0].id).catch(() => null);
+  }
   if (!user && email) {
     const byEmail = await getUserByEmail(email);
     if (byEmail && (byEmail.customClaims?.role ?? null) === role) user = byEmail;

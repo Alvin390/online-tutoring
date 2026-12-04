@@ -237,6 +237,47 @@ describe('POST /api/platform/admin', () => {
     expect((await call('/api/platform/admin', { body: { action: 'setDeveloper', password: pw() } })).status).toBe(401);
   });
 
+  async function pilotSuperadmin() {
+    const { getAdminAuth } = await import('../../../api/_lib/firebaseAdmin.js');
+    const { setUserClaims } = await import('../../../api/_lib/claims.js');
+    const email = `pilot-only-super-${uniq()}@platform.example`;
+    const password = pw();
+    const u = await getAdminAuth().createUser({ email, password });
+    await setUserClaims(u.uid, { role: 'superadmin' });
+    return { uid: u.uid, email, password, getAdminAuth, setUserClaims };
+  }
+  const superadminCount = async () => (await db.collection('users').where('role', '==', 'superadmin').get()).size;
+
+  it('the pilot (no stored login): a new password changes its one superadmin', async () => {
+    const s = await pilotSuperadmin();
+    const password = pw();
+    const res = await signed('/api/platform/admin', { action: 'setSuperadmin', password });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await signIn(s.email, s.password)).toBeNull();
+    expect((await signIn(s.email, password))?.role).toBe('superadmin');
+    expect(await superadminCount()).toBe(1);
+    expect((await db.doc('config/platform').get()).data().superadminUid).toBe(s.uid);
+  });
+
+  it('the pilot: a new email moves its one superadmin (no second one; the old email stops working)', async () => {
+    const s = await pilotSuperadmin();
+    const email = `pilot-new-super-${uniq()}@platform.example`;
+    const res = await signed('/api/platform/admin', { action: 'setSuperadmin', email });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await signIn(s.email, s.password)).toBeNull();
+    expect((await signIn(email, s.password))?.role).toBe('superadmin');
+    expect(await superadminCount()).toBe(1);
+  });
+
+  it('several superadmins and none stored: 409, nothing changed', async () => {
+    const a = await pilotSuperadmin();
+    await pilotSuperadmin();
+    const res = await signed('/api/platform/admin', { action: 'setSuperadmin', password: pw() });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('several_superadmins');
+    expect((await signIn(a.email, a.password))?.role).toBe('superadmin');
+  });
+
   it('a school set up before the console (no stored login): the superadmin with that email is adopted', async () => {
     const id = uniq();
     const { getAdminAuth } = await import('../../../api/_lib/firebaseAdmin.js');
