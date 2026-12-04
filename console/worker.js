@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { pageHtml } from './page.js';
 import { configured, passwordMatches, issueCookie, clearCookie, hasSession } from './lib/session.js';
-import { readRegistry, addSchool, editSchool, removeSchool, publicSchool, RegistryError } from './lib/registry.js';
+import { readRegistry, addSchool, editSchool, removeSchool, publicSchool, setStatus, isPilot, RegistryError } from './lib/registry.js';
 import { schoolsTable } from './lib/table.js';
 import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
 import { signedPost } from './lib/schoolCall.js';
@@ -157,6 +157,63 @@ async function logins(request, env) {
   }
 }
 
+/**
+ * 016Fixes / 08: suspend or reactivate a school (owner answer 9). The signed
+ * `admin` call first; the console's status follows only when the school
+ * agreed. The message is the school's to show; it is not kept here.
+ */
+async function suspension(request, env) {
+  if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
+  const { body, error } = await readJson(request);
+  if (error) return error;
+  try {
+    const school = await findSchool(env, body?.id);
+    const action = body?.action;
+    if (action !== 'suspend' && action !== 'reactivate') return fail(400, 'bad_action', 'Suspend or reactivate?');
+    const message = String(body?.message ?? '').trim();
+    if (message.length > 300) return fail(400, 'bad_message', 'The message is up to 300 characters.');
+    const r = await signedPost(school, env, '/api/platform/admin', action === 'suspend' ? { action, ...(message ? { message } : {}) } : { action });
+    await writeAudit(env.CONSOLE_KV, { action: `school.${action}`, school, detail: { message: Boolean(message) }, outcome: r.ok ? 'done' : `refused (${r.status})` });
+    if (!r.ok) return fail(r.status >= 400 && r.status < 500 ? r.status : 502, r.body?.error?.code ?? 'school_refused', r.error ?? 'The school refused.');
+    const saved = await setStatus(env.CONSOLE_KV, school.id, action === 'suspend' ? 'suspended' : 'ready');
+    return json(200, { ok: true, school: publicSchool(saved) });
+  } catch (err) {
+    if (err instanceof RegistryError) return fail(err.status, err.code, err.message);
+    throw err;
+  }
+}
+
+/**
+ * 016Fixes / 08: the delete request's checks (the work itself is phase 14):
+ * the school's slug typed exactly, the console password again (checked HERE,
+ * limited like sign-in), and for the pilot an extra tick. Audited.
+ */
+async function deleteRequest(request, env) {
+  if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  if (typeof env.LOGIN_LIMITER?.limit === 'function') {
+    const { success } = await env.LOGIN_LIMITER.limit({ key: `delete:${ip}` }).catch(() => ({ success: true }));
+    if (success === false) return fail(429, 'too_many_tries', 'Too many tries. Wait a minute.');
+  }
+  const { body, error } = await readJson(request);
+  if (error) return error;
+  try {
+    const school = await findSchool(env, body?.id);
+    if (!school.slug) return fail(409, 'no_slug', "Enter this school's slug in Edit first.");
+    if (String(body?.slug ?? '') !== school.slug) return fail(400, 'slug_mismatch', "Type the school's slug exactly.");
+    if (!passwordMatches(env, body?.password)) {
+      await writeAudit(env.CONSOLE_KV, { action: 'school.delete', school, outcome: 'refused (password)' });
+      return fail(401, 'wrong_password', 'Wrong password.');
+    }
+    if (isPilot(school) && body?.pilotConfirmed !== true) return fail(400, 'pilot_unconfirmed', 'Tick "This is the pilot school" to go on.');
+    await writeAudit(env.CONSOLE_KV, { action: 'school.delete', school, outcome: 'confirmed (not available yet)' });
+    return fail(501, 'not_yet', 'The checks passed, but deleting a school arrives with Release C. Nothing was removed.');
+  } catch (err) {
+    if (err instanceof RegistryError) return fail(err.status, err.code, err.message);
+    throw err;
+  }
+}
+
 async function audit(request, env) {
   if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
   return json(200, { entries: await readAudit(env.CONSOLE_KV) });
@@ -165,7 +222,7 @@ async function audit(request, env) {
 /** Routes for the signed-in console. */
 export const API_ROUTES = {
   '/api/registry': registry, '/api/schools': schools, '/api/settings': settings,
-  '/api/logins': logins, '/api/audit': audit,
+  '/api/logins': logins, '/api/audit': audit, '/api/suspension': suspension, '/api/delete': deleteRequest,
 };
 
 export async function handle(request, env, ctx) {

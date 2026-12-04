@@ -78,10 +78,19 @@ export function asV2(s) {
   };
 }
 
+export const PILOT_HOST = 'online-tutoring.alvinkariuki07.workers.dev';
+
+/** 016Fixes / 08: the pilot school (deleting it asks for an extra tick). */
+export function isPilot(s) {
+  let host = '';
+  try { host = new URL(s.url).hostname; } catch { /* none */ }
+  return s.workerName === 'online-tutoring' || host === PILOT_HOST;
+}
+
 /** What the page may see: never the sealed secret. */
 export function publicSchool(s) {
   const { secret, ...rest } = asV2(s);
-  return { ...rest, hasSecret: Boolean(secret) };
+  return { ...rest, hasSecret: Boolean(secret), pilot: isPilot(s) };
 }
 
 /** Every school, v2, WITH its sealed secret (server side only). */

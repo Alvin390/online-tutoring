@@ -40,6 +40,8 @@ export function pageHtml(nonce) {
   .edit label { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); gap: 2px; }
   .edit textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; min-height: 60px; }
   .sub { display: block; font-size: 12px; color: var(--muted); }
+  button.danger { background: var(--bad); border-color: var(--bad); }
+  .card.warnbox { border-color: var(--bad); }
 </style>
 </head>
 <body>
@@ -87,6 +89,30 @@ export function pageHtml(nonce) {
       </form>
       <p id="registry-error" class="bad" role="alert"></p>
       <ul id="registry" class="muted"></ul>
+      <form id="suspend-form" class="card warnbox" hidden>
+        <h2 id="suspend-title">Suspend</h2>
+        <p id="suspend-what"></p>
+        <label class="muted" for="s-message">Message for the school's users (optional)</label>
+        <input id="s-message" maxlength="300" style="width:100%">
+        <div class="row" style="margin-top:8px"><button type="submit" id="s-go" class="danger">Suspend</button><button type="button" id="suspend-cancel" class="link">Cancel</button></div>
+        <p id="suspend-note" role="status"></p>
+      </form>
+      <form id="delete-form" class="card warnbox" hidden autocomplete="off">
+        <h2 id="delete-title">Delete</h2>
+        <p><strong>This removes, for good:</strong></p>
+        <ul>
+          <li>the school's Worker (its web address stops at once);</li>
+          <li>its Firebase project with all its data and logins (Google keeps it 30 days, then deletes it for good);</li>
+          <li>its entry here and its secrets.</li>
+        </ul>
+        <div class="edit">
+          <label>Type the slug <span id="d-slug-hint"></span><input id="d-slug" autocomplete="off"></label>
+          <label>Your console password<input id="d-pass" type="password" autocomplete="current-password"></label>
+        </div>
+        <label id="d-pilot-row" hidden><input type="checkbox" id="d-pilot"> This is the pilot school</label>
+        <div class="row" style="margin-top:8px"><button type="submit" id="d-go" class="danger" disabled>Delete permanently</button><button type="button" id="delete-cancel" class="link">Cancel</button></div>
+        <p id="delete-note" role="status"></p>
+      </form>
       <form id="logins-form" class="card" hidden autocomplete="off">
         <h2 id="logins-title">Logins</h2>
         <p class="muted" id="logins-current"></p>
@@ -153,6 +179,12 @@ export function pageHtml(nonce) {
       const lg = document.createElement('button'); lg.className = 'link'; lg.textContent = 'Logins';
       lg.onclick = () => openLogins(s);
       li.appendChild(lg); li.appendChild(document.createTextNode(' '));
+      const sp = document.createElement('button'); sp.className = 'link'; sp.textContent = s.status === 'suspended' ? 'Reactivate' : 'Suspend';
+      sp.onclick = () => openSuspend(s);
+      li.appendChild(sp); li.appendChild(document.createTextNode(' '));
+      const dl = document.createElement('button'); dl.className = 'link'; dl.textContent = 'Delete\\u2026';
+      dl.onclick = () => openDelete(s);
+      li.appendChild(dl); li.appendChild(document.createTextNode(' '));
       const rm = document.createElement('button'); rm.className = 'link'; rm.textContent = 'Remove';
       rm.onclick = async () => { if (!confirm('Remove ' + s.name + ' from the console?')) return; await post('/api/registry', { action: 'remove', id: s.id }); await refreshAll(); };
       li.appendChild(rm); ul.appendChild(li);
@@ -181,6 +213,46 @@ export function pageHtml(nonce) {
     const res = await post('/api/registry', body);
     if (!res.ok) { $('edit-error').textContent = (await res.json().catch(() => ({}))).error?.message || 'That did not work.'; return; }
     $('edit-form').hidden = true; editing = null; await refreshAll();
+  };
+
+  let target = null;
+  function openSuspend(s) {
+    target = s; const on = s.status !== 'suspended';
+    $('suspend-title').textContent = (on ? 'Suspend ' : 'Reactivate ') + s.name;
+    $('suspend-what').textContent = on ? 'Students and teachers of ' + s.name + ' will be locked out until you reactivate it. Its superadmin still signs in; nothing is deleted.' : 'Everyone at ' + s.name + ' gets back in, as before.';
+    $('s-message').value = ''; $('s-message').hidden = !on; $('s-message').previousElementSibling.hidden = !on;
+    $('s-go').textContent = on ? 'Suspend' : 'Reactivate'; $('s-go').className = on ? 'danger' : '';
+    $('suspend-note').textContent = ''; $('suspend-form').hidden = false;
+  }
+  $('suspend-cancel').onclick = () => { $('suspend-form').hidden = true; };
+  $('suspend-form').onsubmit = async (e) => {
+    e.preventDefault(); const on = target.status !== 'suspended'; const note = $('suspend-note');
+    const res = await post('/api/suspension', { id: target.id, action: on ? 'suspend' : 'reactivate', ...(on && $('s-message').value.trim() ? { message: $('s-message').value.trim() } : {}) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { note.className = 'bad'; note.textContent = (j.error && j.error.message) || 'That did not work.'; return; }
+    $('suspend-form').hidden = true; await refreshAll();
+  };
+  function deleteReady() {
+    const slugOk = Boolean(target && target.slug) && $('d-slug').value === target.slug;
+    const pilotOk = !target || !target.pilot || $('d-pilot').checked;
+    $('d-go').disabled = !(slugOk && $('d-pass').value.length > 0 && pilotOk);
+  }
+  function openDelete(s) {
+    target = s; $('delete-title').textContent = 'Delete ' + s.name;
+    $('d-slug-hint').textContent = s.slug ? '(' + s.slug + ')' : '(none yet: enter it in Edit first)';
+    $('d-slug').value = ''; $('d-pass').value = ''; $('d-pilot').checked = false; $('d-pilot-row').hidden = !s.pilot;
+    $('delete-note').textContent = ''; deleteReady(); $('delete-form').hidden = false;
+  }
+  for (const id of ['d-slug', 'd-pass', 'd-pilot']) $(id).addEventListener('input', deleteReady);
+  $('d-pilot').addEventListener('change', deleteReady);
+  $('delete-cancel').onclick = () => { $('delete-form').hidden = true; $('d-pass').value = ''; };
+  $('delete-form').onsubmit = async (e) => {
+    e.preventDefault(); if ($('d-go').disabled) return;
+    const res = await post('/api/delete', { id: target.id, slug: $('d-slug').value, password: $('d-pass').value, pilotConfirmed: $('d-pilot').checked });
+    $('d-pass').value = ''; deleteReady();
+    const j = await res.json().catch(() => ({}));
+    $('delete-note').className = res.ok ? 'ok' : 'bad';
+    $('delete-note').textContent = (j.error && j.error.message) || (res.ok ? 'Done.' : 'That did not work.');
   };
 
   let loginsFor = null;
