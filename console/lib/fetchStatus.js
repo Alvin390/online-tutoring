@@ -1,4 +1,5 @@
 import { signConsoleRequest } from '../../api/_lib/consoleSignature.js';
+import { schoolSecret } from './registry.js';
 
 /**
  * One school's status, from its signed status link (phase 37) — 013Fixes / 38b.
@@ -16,8 +17,10 @@ export const STATUS_PATH = '/api/platform/status';
 export const TIMEOUT_MS = 5_000;
 
 export async function fetchSchoolStatus(school, env, { fetchImpl = (...a) => fetch(...a), now = Date.now(), timeoutMs = TIMEOUT_MS } = {}) {
-  const secret = env?.[school.secretRef || 'CONSOLE_SECRET'];
-  if (!secret) return { reachable: false, error: `no secret set (${school.secretRef || 'CONSOLE_SECRET'})` };
+  // 016Fixes / 06: the school's sealed secret, else the named console secret.
+  let secret; let source;
+  try { ({ secret, source } = schoolSecret(school, env)); } catch { return { reachable: false, error: 'the school secret cannot be opened (check CONSOLE_KV_KEY)' }; }
+  if (!secret) return { reachable: false, error: `no secret set (${source})` };
 
   const url = `${school.url}${STATUS_PATH}`;
   const host = new URL(school.url).host;

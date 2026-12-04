@@ -113,6 +113,8 @@ describe('the rows', () => {
   it('a school that can\'t be reached is a row too', () => {
     expect(rowFor(PILOT, { reachable: false, error: 'no answer within 5 s' }, NOW)).toEqual({
       id: 'p1', name: 'Pilot School', url: PILOT.url, superadminUrl: `${PILOT.url}/superadmin`, reachable: false, error: 'no answer within 5 s',
+      // 016Fixes / 06: the console's own details (none for a v1 entry) and its state.
+      contactPerson: null, location: null, state: 'ready',
     });
   });
 
