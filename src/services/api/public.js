@@ -32,6 +32,9 @@ function saveCopy(data) {
       savedAt: Date.now(),
       flags: data.flags && typeof data.flags === 'object' ? data.flags : {},
       sessions: Array.isArray(data.sessions) ? data.sessions : [],
+      // 016Fixes / 01: the school's public Firebase web settings, so a staff
+      // page offline still signs in to its own school.
+      firebase: data.firebase && typeof data.firebase === 'object' ? data.firebase : null,
     };
     localStorage.setItem(COPY_KEY, JSON.stringify(copy));
   } catch {
@@ -46,6 +49,7 @@ function readCopy() {
     return {
       flags: copy.flags && typeof copy.flags === 'object' ? copy.flags : {},
       sessions: Array.isArray(copy.sessions) ? copy.sessions : [],
+      firebase: copy.firebase && typeof copy.firebase === 'object' ? copy.firebase : null,
       fromCache: true,
     };
   } catch {

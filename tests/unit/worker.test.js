@@ -98,12 +98,16 @@ describe('cron wiring', () => {
     }
   });
 
-  it('every mapped sweep is actually scheduled', () => {
-    // The reverse drift: a dispatch entry whose schedule was removed from the
-    // config, so the sweep looks wired up but never fires.
-    const scheduled = new Set(wranglerConfig.triggers.crons);
+  it('every mapped group is actually due at some minute of the day', () => {
+    // The reverse drift: a group whose schedule can never match, so the sweep
+    // looks wired up but never fires. 016Fixes / 02: one trigger, every minute,
+    // runs the groups due (worker.dueGroups).
+    expect(wranglerConfig.triggers.crons).toEqual(['* * * * *']);
+    const day = Date.parse('2026-12-04T00:00:00Z');
+    const seen = new Set();
+    for (let i = 0; i < 1440; i += 1) for (const g of worker.dueGroups(new Date(day + i * 60_000))) seen.add(g);
     for (const cron of Object.keys(worker.CRON_SCHEDULE_TO_SWEEP)) {
-      expect(scheduled.has(cron)).toBe(true);
+      expect(seen.has(cron), cron).toBe(true);
     }
   });
 
@@ -116,9 +120,10 @@ describe('cron wiring', () => {
   it('keeps the intervals the Vercel Hobby plan could not provide', () => {
     // The reason for this migration. Hobby capped cron at once per day;
     // subscriptionSweep needs hourly and mpesaReconcile every ten minutes.
-    const crons = wranglerConfig.triggers.crons;
-    expect(crons).toContain('0 * * * *');
-    expect(crons).toContain('*/10 * * * *');
+    // 016Fixes / 02: as groups run by the single every-minute trigger.
+    const groups = Object.keys(worker.CRON_SCHEDULE_TO_SWEEP);
+    expect(groups).toContain('0 * * * *');
+    expect(groups).toContain('*/10 * * * *');
   });
 
   it('each cron sweep is also reachable over HTTP for a manual run', () => {

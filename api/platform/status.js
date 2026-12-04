@@ -7,7 +7,7 @@ import { readBillingSettings } from '../_lib/billingSettings.js';
 import { creditContext, peekCredits } from '../_lib/smsCredits.js';
 import { readMpesaStatus, modeOf } from '../_lib/mpesaStatus.js';
 import { paystackMode, smsMode } from '../_lib/mode.js';
-import { maintenanceState, runtimeModes } from '../_lib/runtimeModes.js';
+import { maintenanceState, runtimeModes, suspendedState } from '../_lib/runtimeModes.js';
 import { workerVersion } from '../_lib/requestContext.js';
 
 /**
@@ -63,6 +63,9 @@ export default createHandler({
       path: String(req.url ?? '').split('?')[0],
       timestamp: req.headers[TIMESTAMP_HEADER],
       signature: req.headers[SIGNATURE_HEADER],
+      // 016Fixes / 03: the body-hash signature; the 013Fixes one (GET, no
+      // body) until the console is redeployed (Release B). Remove at 13.
+      allowLegacy: true,
     });
     if (!check.ok) {
       log.warn('Console status request refused', { reason: check.reason });
@@ -98,6 +101,8 @@ export default createHandler({
         payments: paystackMode() === 'live' ? 'live' : 'test',
         sms: smsMode(),
         maintenance: { on: m.on, until: m.until },
+        // 016Fixes / 04: suspended from the console (yes/no and since; not the message).
+        suspended: { on: suspendedState().on, since: suspendedState().since },
         demo: runtimeModes().demo?.on === true,
       },
       mpesa: { mode: modeOf(mpesa) },

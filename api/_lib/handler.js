@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createLogger } from './log.js';
 import { sendError, badRequest, methodNotAllowed, payloadTooLarge, ApiError } from './errors.js';
-import { maintenanceState } from './runtimeModes.js';
+import { maintenanceState, suspendedState } from './runtimeModes.js';
 import { authenticate, requireRole } from './auth.js';
 import { requireFeature } from './schoolPlan.js';
 import { enforceRateLimit, clientIp } from './rateLimit.js';
@@ -239,6 +239,12 @@ export function createHandler(opts) {
 
       // 5a. Maintenance (013Fixes / 34): everyone but the superadmin is told
       //     to come back later. From the cached switches: no read here.
+      // 016Fixes / 04: suspended by the platform owner — the same gate as
+      // maintenance (the same endpoints pass), checked first.
+      if (maintenance && user?.role !== 'superadmin' && suspendedState().on) {
+        const s = suspendedState();
+        throw new ApiError(503, 'suspended', s.message ?? "This school's account is suspended.", { expose: true });
+      }
       if (maintenance && maintenanceState().on && user?.role !== 'superadmin') {
         const m = maintenanceState();
         throw new ApiError(503, 'maintenance', m.message ?? 'The school is under maintenance. Please come back soon.', { expose: true });

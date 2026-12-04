@@ -12,7 +12,11 @@ const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 // Staff side (Phase 13 / 08 A1): the shell carries Auth, Firestore and
 // billing; the guarded pages are only reachable through it. None of this is
 // in the public pages' module graph.
-const StaffShell = lazy(() => import('./StaffShell'));
+// 016Fixes / 01: Firebase starts with the school's settings from the bootstrap
+// (already requested by the page), so they are in hand before the shell loads.
+const StaffShell = lazy(() => import('@services/firebase/settings')
+  .then(({ loadFirebaseSettings }) => loadFirebaseSettings())
+  .then(() => import('./StaffShell')));
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 // One chunk per staff page (001Fixes / 04): the dashboard no longer carries
 // the billing page, and billing no longer carries the dashboard.

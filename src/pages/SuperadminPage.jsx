@@ -61,7 +61,7 @@ export default function SuperadminPage() {
   const { isSuperadmin, isAuthenticated, loading, user } = useAuthState();
   const { signIn, signOut } = useAuthActions();
   // 013Fixes / 34: maintenance is shown here in red while on.
-  const { maintenance } = useModes();
+  const { maintenance, suspended } = useModes();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -249,6 +249,17 @@ export default function SuperadminPage() {
           </button>
         </div>
       </div>
+
+      {/* 016Fixes / 04: suspended from the owner console (cleared there too). */}
+      {suspended && (
+        <div className="alert alert-danger d-flex align-items-center gap-2" role="alert" data-testid="superadmin-suspended">
+          <i className="bi bi-pause-circle" aria-hidden="true" />
+          <span>
+            <strong>Suspended by the platform owner.</strong> Students and teachers see &ldquo;This school&rsquo;s account is suspended&rdquo;.
+            {suspended.message ? <> Message: {suspended.message}</> : null}
+          </span>
+        </div>
+      )}
 
       {maintenance && (
         <div className="alert alert-danger d-flex align-items-center gap-2" role="alert" data-testid="superadmin-maintenance">

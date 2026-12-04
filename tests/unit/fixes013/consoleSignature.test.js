@@ -14,10 +14,12 @@ const SECRET = 'unit-console-secret';
 const REQ = { method: 'GET', host: 'School.Example', path: '/api/platform/status', timestamp: 1_764_140_000_000 };
 
 describe('console signatures', () => {
-  it('signs "METHOD\\nhost\\npath\\ntimestamp" with HMAC-SHA256 (hex)', () => {
-    expect(signingString(REQ)).toBe('GET\nschool.example\n/api/platform/status\n1764140000000');
+  // 016Fixes / 03: plus the SHA-256 of the body (a GET's is the hash of "").
+  it('signs "METHOD\nhost\npath\ntimestamp\nsha256(body)" with HMAC-SHA256 (hex)', () => {
+    const EMPTY = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    expect(signingString(REQ)).toBe(`GET\nschool.example\n/api/platform/status\n1764140000000\n${EMPTY}`);
     const headers = signConsoleRequest(SECRET, REQ);
-    const expected = createHmac('sha256', SECRET).update('GET\nschool.example\n/api/platform/status\n1764140000000').digest('hex');
+    const expected = createHmac('sha256', SECRET).update(`GET\nschool.example\n/api/platform/status\n1764140000000\n${EMPTY}`).digest('hex');
     expect(headers).toEqual({ [TIMESTAMP_HEADER]: '1764140000000', [SIGNATURE_HEADER]: expected });
   });
 

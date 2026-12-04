@@ -15,7 +15,10 @@ let loader = null;
 
 function send(fnName, ...args) {
   if (!enabled) return;
-  loader ??= import('@services/firebase/analytics');
+  // 016Fixes / 01: the school's Firebase settings first (from the bootstrap).
+  loader ??= import('@services/firebase/settings')
+    .then(({ loadFirebaseSettings }) => loadFirebaseSettings())
+    .then(() => import('@services/firebase/analytics'));
   loader.then((mod) => mod[fnName]?.(...args)).catch(() => {
     // Analytics is best-effort; a blocked script must not surface anywhere.
   });

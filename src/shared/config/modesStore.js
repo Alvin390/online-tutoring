@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 /**
  * The superadmin's mode switches as the screens see them — 013Fixes / 33-35.
  * Filled from the same /api/public/bootstrap answer as the flags (no request
- * of its own): { paymentsTest, smsFake, maintenance, demo }. Until it
+ * of its own): { paymentsTest, smsFake, maintenance, demo, suspended }. Until it
  * arrives, nothing is shown (no banner flashes on a normal school).
  */
 

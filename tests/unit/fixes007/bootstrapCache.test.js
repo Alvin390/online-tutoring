@@ -42,7 +42,8 @@ describe('getPublicBootstrap', () => {
     apiGet.mockResolvedValue({ ...LIVE, secretish: 'x' });
     await pub.getPublicBootstrap();
     const saved = JSON.parse(localStorage.getItem(KEY));
-    expect(Object.keys(saved).sort()).toEqual(['flags', 'savedAt', 'sessions']);
+    // 016Fixes / 01: plus the school's PUBLIC Firebase web settings (null here).
+    expect(Object.keys(saved).sort()).toEqual(['firebase', 'flags', 'savedAt', 'sessions']);
     expect(saved.sessions[0].slug).toBe('saturday');
     expect(saved.flags['registration.requireApproval']).toBe(true);
   });
