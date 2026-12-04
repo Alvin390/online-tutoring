@@ -12,6 +12,7 @@ import { clientIp } from '../../_lib/rateLimit.js';
 import { postEntry, fillMissingReference } from '../../_lib/ledger.js';
 import { shouldAutoUnblock } from '../../_lib/feeState.js';
 import { tryWriteAudit } from '../../_lib/audit.js';
+import { recordStk } from '../../_lib/mpesaRegister.js';
 
 /**
  * M-Pesa callback — Phase 09 D4. The endpoint Safaricom calls.
@@ -175,6 +176,8 @@ export default async function handler(req, res) {
           });
           await txRef.set({ mpesaReceipt: String(lateReceipt), receivedAmount: lateAmount }, { merge: true });
           log.info('Late M-Pesa callback filled in the receipt', { checkoutRequestId, filled: filled.filled });
+          // 015Fixes / 06: the receipt code, now known, recorded as spent.
+          await recordStk(db, { session: tx.session, phone: tx.phone, receipt: lateReceipt, checkoutRequestId, log });
           return res.status(200).json(ACCEPTED);
         }
       }
@@ -308,6 +311,10 @@ export default async function handler(req, res) {
       },
       { merge: true }
     );
+
+    // 015Fixes / 06: the receipt code recorded as spent (never refuses; never
+    // reached by a test push or a Demo payment, which returned above).
+    await recordStk(db, { session: tx.session, phone: tx.phone, receipt, checkoutRequestId, log });
 
     log.info('M-Pesa payment posted', {
       checkoutRequestId,

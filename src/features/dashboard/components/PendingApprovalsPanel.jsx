@@ -5,6 +5,7 @@ import { retiredMessage, matchReasons } from '@utils/duplicates';
 import { declineDuplicate } from '@services/api/students';
 import { useOptionalToast } from '@/context/ToastContext';
 import { matchedLine, suffixOf } from '../duplicates/duplicatePairs';
+import NoCodeFlag from './NoCodeFlag';
 
 // 003Fixes / 13: the side-by-side view, loaded when Compare is pressed.
 const DuplicatePair = lazy(() => import('./duplicates/DuplicatePair'));
@@ -286,6 +287,7 @@ export default function PendingApprovalsPanel({ pending, onApprove, onReject, lo
                       </p>
                     </details>
                   )}
+                  <NoCodeFlag text={student.receiptMessage} />
 
                   {student.rejectionCount > 0 && (
                     <div className="small text-danger mt-1">

@@ -8,6 +8,9 @@ import { enforceRateLimit } from '../_lib/rateLimit.js';
 import { effectiveApprovalStatus } from '../_lib/studentState.js';
 import { ApiError } from '../_lib/errors.js';
 import { subjectsForClass, checkSubjectChoice, MAX_SUBJECTS, MAX_SUBJECT_NAME, MAX_SUBJECTS_TEXT } from '../_lib/subjects.js';
+import {
+  oneUseOn, messageCode, readCode, claim, release, writeCode, refusedError, keepRefusal,
+} from '../_lib/mpesaRegister.js';
 
 /**
  * Resubmission after a rejection — Phase 04 Part A.
@@ -39,7 +42,7 @@ export default createHandler({
   method: 'POST',
   schema,
   rateLimit: { bucket: 'student_resubmit_ip', limit: 10, windowSeconds: 3600, keyBy: 'ip' },
-  handle: async ({ body, req, log }) => {
+  handle: async ({ body, req, log, waitUntil }) => {
     const { session, phone, ...details } = body;
 
     let authorized = false;
@@ -75,11 +78,20 @@ export default createHandler({
     if (choice.text.length > MAX_SUBJECTS_TEXT) throw new ApiError(400, 'invalid_subjects', 'Too many subjects.');
     details.subjects = choice.text;
 
+    // 015Fixes / 01: the resubmitted message claims its code as this
+    // registration's use (its own code again is fine); a different code
+    // releases the old one. Switch off: none of this runs.
+    const oneUse = await oneUseOn();
+    const paid = oneUse ? messageCode(details.receiptMessage) : null;
+    let refusedBy = null;
+
     const result = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
+      const [snap, newDoc] = await Promise.all([tx.get(ref), paid ? readCode(tx, db, paid.key) : null]);
       if (!snap.exists) throw notFound('No registration found for that number.');
 
       const data = snap.data();
+      const old = oneUse ? messageCode(data.receiptMessage) : null;
+      const oldDoc = old && old.key !== paid?.key ? await readCode(tx, db, old.key) : null;
 
       if (effectiveApprovalStatus(data) !== 'rejected') {
         throw forbidden(
@@ -97,6 +109,13 @@ export default createHandler({
         );
       }
 
+      const claimed = paid ? claim(newDoc, { code: paid.code, kind: 'reg', session, phone, now: Date.now() }) : null;
+      if (claimed && !claimed.ok) {
+        refusedBy = claimed.heldBy;
+        throw refusedError();
+      }
+      const released = oldDoc ? release(oldDoc, { kind: 'reg', session, phone }) : null;
+
       tx.set(
         ref,
         {
@@ -107,8 +126,18 @@ export default createHandler({
         },
         { merge: true }
       );
+      if (claimed?.changed) writeCode(tx, db, paid.key, claimed.doc);
+      if (released?.changed) writeCode(tx, db, old.key, released.doc);
 
       return { ok: true };
+    }).catch((err) => {
+      if (refusedBy && err?.code === 'mpesa_used') {
+        waitUntil(keepRefusal(db, {
+          kind: 'reg', session, phone, key: paid.key, code: paid.code, heldBy: refusedBy, log,
+          submission: { action: 'resubmit', ...details },
+        }));
+      }
+      throw err;
     });
 
     log.info('Registration resubmitted', { session });

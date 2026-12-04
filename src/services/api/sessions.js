@@ -25,10 +25,12 @@ export const removeStudent = (session, phone) =>
  * ledger included) to a new number. The server may answer `{ partial: true }`
  * when a large move hits the per-request budget; repeating the call resumes it.
  */
-export const updateStudentRecord = (session, phone, changes, newPhone) =>
+export const updateStudentRecord = (session, phone, changes, newPhone, { allowShared = false } = {}) =>
   apiPost('/api/student/update', {
     session,
     phone,
     changes,
     ...(newPhone && newPhone !== phone ? { newPhone } : {}),
+    // 015Fixes / 03: "Use it anyway" on an M-Pesa message another student used.
+    ...(allowShared ? { allowShared: true } : {}),
   });

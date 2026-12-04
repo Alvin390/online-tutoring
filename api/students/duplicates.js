@@ -3,6 +3,8 @@ import { getDb } from '../_lib/firebaseAdmin.js';
 import { z, phoneSchema, sessionSchema } from '../_lib/validate.js';
 import { tryWriteAudit } from '../_lib/audit.js';
 import { declineDuplicate, mergeDuplicate, keepBoth, allowNumber, listRetired } from '../_lib/duplicateActions.js';
+import { oneUseOn } from '../_lib/mpesaRegister.js';
+import { allowSharedPair } from '../_lib/mpesaRefusals.js';
 
 /**
  * POST /api/students/duplicates — 003Fixes / 12. Teacher only.
@@ -60,7 +62,9 @@ export default createHandler({
         return { retired: await listRetired({ db, sessions: [...new Set(body.sessions)] }) };
       case 'keepBoth': {
         const result = await keepBoth({ db, session, a: body.a, b: body.b });
-        await audit('students.duplicate_kept', `${session}/${body.a}`, { kept: 2 });
+        // 015Fixes / 05: keeping both allows the M-Pesa message they share.
+        const shared = (await oneUseOn()) ? await allowSharedPair(db, { session, a: body.a, b: body.b, user }) : { allowed: false };
+        await audit('students.duplicate_kept', `${session}/${body.a}`, { kept: 2, ...(shared.allowed ? { mpesaAllowed: true } : {}) });
         return { ok: true, ...result };
       }
       default: {

@@ -10,6 +10,8 @@ import { useBlockWhen } from '../../bulk/useBlockWhen';
 import { formatWhen } from '../../bulk/scheduleTime';
 import { BULK_TEXT, describeSkipped, plural } from '../../bulk/bulkText';
 import { receiptKes } from '../../bulk/receiptAmount';
+import { mpesaCode } from '@utils/duplicates';
+import { NO_CODE_WORDS } from '../NoCodeFlag';
 
 const PARTIAL_PAGE = 50;
 const owedOf = (row) => Number(row.feeBalance) || 0;
@@ -117,6 +119,12 @@ export default function BulkActionModal({ action, rows, sessionOf, onClose, onDo
   // 006Fixes / 07: the partial step's lines and sums.
   const approving = action === 'approveReceipts' && paymentsUsable;
   const owingRows = useMemo(() => (approving ? plan.eligible.filter((r) => owedOf(r) > 0) : []), [approving, plan]);
+  // 015Fixes / 04 (owner ruling 4): receipts with no M-Pesa code, flagged.
+  const oneUse = useFlag('payments.oneUsePerMpesa');
+  const noCode = useMemo(
+    () => (oneUse && action === 'approveReceipts' ? plan.eligible.filter((r) => !mpesaCode(r.pendingReceipt)) : []),
+    [oneUse, action, plan],
+  );
   const owingTotal = owingRows.reduce((sum, r) => sum + owedOf(r), 0);
   const choosePartial = () => {
     setPayment('partial');
@@ -288,6 +296,13 @@ export default function BulkActionModal({ action, rows, sessionOf, onClose, onDo
         {plan.perClass.length > 0 && (
           <p className="mb-2 small">
             {plan.perClass.map(([cls, count]) => `${cls}: ${count}`).join(' · ')}
+          </p>
+        )}
+        {noCode.length > 0 && (
+          // 015Fixes / 04: a flag only — they are approved like the rest.
+          <p className="mb-2 small text-warning" data-testid="bulk-no-code">
+            <i className="bi bi-exclamation-triangle me-1" aria-hidden="true" />
+            {NO_CODE_WORDS}: {noCode.map((r) => r.studentName || r.id).join(', ')}.
           </p>
         )}
         {skippedLines.length > 0 && (

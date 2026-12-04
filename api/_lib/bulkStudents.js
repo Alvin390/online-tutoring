@@ -7,6 +7,7 @@ import { effectiveApprovalStatus } from './studentState.js';
 import { approvalFields, receiptIdFor, mpesaCodeFrom, paymentChoice } from './receiptApproval.js';
 import { badRequest, notFound, ApiError } from './errors.js';
 import { recordNumber, reservationId } from './admissionNumber.js';
+import { oneUseOn, spendReceipts } from './mpesaRegister.js';
 
 /**
  * Bulk actions on many students at once — 003Fixes / 04.
@@ -206,6 +207,18 @@ export async function applyStudents({
     }
     toApply.push({ ...item, data, balance, choice });
   });
+
+  // 015Fixes / 04: one M-Pesa message, one use — the final check, before any
+  // money is recorded. A student whose code another holds is skipped
+  // ('mpesaUsed'; the teacher can approve them one by one, anyway).
+  if (action === 'approveReceipts' && toApply.length && await oneUseOn()) {
+    const refused = await spendReceipts(db, toApply.map((item) => ({
+      session: item.session, phone: item.phone, data: item.data, receiptId: receiptIdFor(item.phone, item.data, nowMs),
+    })));
+    for (let i = toApply.length - 1; i >= 0; i -= 1) {
+      if (refused.has(i)) skip('mpesaUsed', toApply.splice(i, 1)[0]);
+    }
+  }
 
   // Ledger work first, all of the chunk in ONE transaction (postEntries): a
   // fee block's invoices, or an approval's payments. If it fails, none of

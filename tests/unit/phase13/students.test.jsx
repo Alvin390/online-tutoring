@@ -173,6 +173,7 @@ describe('useDashboard.updateStudent calls the API', () => {
     expect(outcome.success).toBe(true);
     expect(updateStudentRecord).toHaveBeenCalledTimes(2);
     expect(updateStudentRecord).toHaveBeenLastCalledWith('morning', '+254711000001',
-      { studentName: 'Amina', class: 'Grade 9', subjects: 'Maths', receiptMessage: 'QAB123XYZ9 x' }, '+254711000002');
+      // 015Fixes / 03: the options ("Use it anyway" not pressed).
+      { studentName: 'Amina', class: 'Grade 9', subjects: 'Maths', receiptMessage: 'QAB123XYZ9 x' }, '+254711000002', { allowShared: false });
   });
 });

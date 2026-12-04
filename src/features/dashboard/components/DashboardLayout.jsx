@@ -32,6 +32,8 @@ const ApprovePaymentModal = lazy(loadApprovePaymentModal);
 // 007Fixes / 09: "Mark … as staff?", prefetched when idle.
 const loadMarkStaffDialog = () => import('../staff/MarkStaffDialog');
 const MarkStaffDialog = lazy(loadMarkStaffDialog);
+// 015Fixes / 04: "Approve anyway" on a shared M-Pesa message (rare: a lazy chunk).
+const SharedApprovalModal = lazy(() => import('./SharedApprovalModal'));
 
 /**
  * 007Fixes / 03: every tab but Students is its own chunk, so the dashboard's
@@ -126,11 +128,26 @@ export default function DashboardLayout() {
   // payments (Silver and up). Without it (Bronze) approving lets the student
   // back in at once, with no Complete/Partial question and nothing recorded.
   const paymentsInPlan = schoolPlan.has('feePayments');
+  // 015Fixes / 04: an approval refused because another student already used
+  // the M-Pesa message asks "Approve anyway?" (who holds it is in the words);
+  // resolves with the final result either way.
+  const [sharedApproval, setSharedApproval] = useState(null);
+  const approveChecked = useCallback(async (session, id, name, options = {}) => {
+    const result = await approveReceipt(session, id, name, options);
+    if (!result?.mpesaUsed) return result;
+    return new Promise((resolve) => setSharedApproval({ session, id, name, options, message: result.mpesaUsed, resolve }));
+  }, [approveReceipt]);
+  const closeSharedApproval = useCallback((result = { success: false }) => {
+    setSharedApproval((current) => {
+      current?.resolve(result);
+      return null;
+    });
+  }, []);
   const handleApprove = useCallback((session, id, name, student) => {
     const owed = Number(student?.feeBalance) || 0;
-    if (!asksPaymentOnApprove({ feesOn: feesEnabled, paymentsInPlan, owed })) return approveReceipt(session, id, name);
+    if (!asksPaymentOnApprove({ feesOn: feesEnabled, paymentsInPlan, owed })) return approveChecked(session, id, name);
     return new Promise((resolve) => setApproving({ session, id, name, student, owed, resolve }));
-  }, [feesEnabled, paymentsInPlan, approveReceipt]);
+  }, [feesEnabled, paymentsInPlan, approveChecked]);
   const closeApproving = useCallback((result = { success: false }) => {
     setApproving((current) => {
       current?.resolve(result);
@@ -390,9 +407,24 @@ export default function DashboardLayout() {
             owed={approving.owed}
             onClose={() => closeApproving()}
             onConfirm={async (choice) => {
-              const result = await approveReceipt(approving.session, approving.id, approving.name, choice);
+              const result = await approveChecked(approving.session, approving.id, approving.name, choice);
               if (result?.success) closeApproving(result);
               return result;
+            }}
+          />
+        </Suspense>
+      )}
+
+      {sharedApproval && (
+        <Suspense fallback={null}>
+          <SharedApprovalModal
+            studentName={sharedApproval.name}
+            message={sharedApproval.message}
+            onClose={() => closeSharedApproval()}
+            onApproveAnyway={async () => {
+              const { session, id, name, options } = sharedApproval;
+              const result = await approveReceipt(session, id, name, { ...options, allowShared: true });
+              closeSharedApproval(result?.mpesaUsed ? { success: false } : result);
             }}
           />
         </Suspense>

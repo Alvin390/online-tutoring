@@ -263,7 +263,8 @@ export const useRegistration = (session) => {
       logger.error('Registration failed', error);
 
       if (error.code === 'retired_number' || error.code === 'number_taken' || error.code === 'easy_number' || error.code === 'refresh_needed'
-        || error.code === 'verify_first') { // 009Fixes / 01: code-first registration
+        || error.code === 'verify_first' // 009Fixes / 01: code-first registration
+        || error.code === 'mpesa_used') { // 015Fixes / 01: the M-Pesa message was already used
         showError(error.message);
       } else if (error.code === 'already_registered' || error.code === 'permission-denied') {
         showError('Registration failed. You may already be registered.');

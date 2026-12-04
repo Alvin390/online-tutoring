@@ -31,6 +31,8 @@ const DEFAULT_FLAGS = {
   'checkin.admissionNumbers': false,
   // 008Fixes Release B: SMS through HashBack (see src/shared/config/flags.js).
   'sms.enabled': false,
+  // 015Fixes: one M-Pesa message, one use (see src/shared/config/flags.js).
+  'payments.oneUsePerMpesa': false,
   // 014Fixes / 08: 'student.fixNumber' removed (one switch; see src/shared/config/flags.js).
 };
 

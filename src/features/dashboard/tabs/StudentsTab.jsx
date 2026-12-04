@@ -7,6 +7,8 @@ import { useFlag } from '@shared/config/FlagsContext';
 const WaitingCodesPanel = lazy(() => import('../components/admission/WaitingCodesPanel'));
 // 009Fixes / 04: numbers students changed themselves (here when approvals are off).
 const NumberFixesPanel = lazy(() => import('../components/admission/NumberFixesPanel'));
+// 015Fixes / 05: refused M-Pesa messages (here when approvals are off).
+const RefusedPaymentsPanel = lazy(() => import('../components/mpesa/RefusedPaymentsPanel'));
 import StudentSearchPanel from '../components/StudentSearchPanel';
 
 /**
@@ -32,8 +34,14 @@ export default function StudentsTab({
 }) {
   const numbers = useFlag('checkin.admissionNumbers');
   const approvals = useFlag('registration.requireApproval');
+  const oneUse = useFlag('payments.oneUsePerMpesa');
   return (
     <>
+      {oneUse && !approvals && (
+        <Suspense fallback={null}>
+          <RefusedPaymentsPanel approvals={false} />
+        </Suspense>
+      )}
       {numbers && !approvals && (
         <Suspense fallback={null}>
           <WaitingCodesPanel sessionNames={Object.fromEntries(sessions.map((s) => [s.id, s.name ?? s.id]))} />

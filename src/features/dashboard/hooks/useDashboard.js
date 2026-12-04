@@ -48,6 +48,9 @@ export const useDashboard = () => {
     try { return sessionStorage.getItem('dashboard.activeTab'); } catch { return null; }
   });
   const feesEnabled = useFlag('fees.enabled');
+  // 015Fixes / 04: with one M-Pesa message one use, every approval goes through
+  // the server (the final check), also where fees are off.
+  const oneUseMpesa = useFlag('payments.oneUsePerMpesa');
   const { showSuccess, showError } = useToast();
 
   // Phase 13 / 02 D1: an empty list on the dashboard triggers the server-side
@@ -299,7 +302,7 @@ export const useDashboard = () => {
    * its notes and fee history. A large move can stop at the server's
    * per-request budget and report `partial`; it is resumed automatically.
    */
-  const updateStudent = useCallback(async (session, phoneNumber, studentData, originalPhone) => {
+  const updateStudent = useCallback(async (session, phoneNumber, studentData, originalPhone, { allowShared = false } = {}) => {
     const changes = {};
     for (const field of ['studentName', 'class', 'subjects', 'receiptMessage']) {
       if (typeof studentData?.[field] === 'string') changes[field] = studentData[field].trim();
@@ -308,14 +311,17 @@ export const useDashboard = () => {
     const to = String(phoneNumber ?? '').replace(/[\s-]/g, '');
 
     try {
-      let result = await updateStudentRecord(session, from, changes, to);
+      let result = await updateStudentRecord(session, from, changes, to, { allowShared });
       for (let attempt = 0; result?.partial && attempt < 5; attempt += 1) {
-        result = await updateStudentRecord(session, from, changes, to);
+        result = await updateStudentRecord(session, from, changes, to, { allowShared });
       }
       if (result?.partial) throw new Error('The move is taking longer than usual. Please press Save again to finish it.');
       showSuccess(to !== from ? 'Student updated — notes and fee history moved to the new number.' : 'Student updated successfully');
       return { success: true };
     } catch (error) {
+      // 015Fixes / 03: an M-Pesa message another student already used — the
+      // edit form says who, and offers "Use it anyway".
+      if (error?.code === 'mpesa_used') return { success: false, mpesaUsed: error.message };
       logger.error('Update student failed', error);
       showError(error?.message ?? 'Failed to update student. Please try again.');
       return { success: false };
@@ -398,7 +404,7 @@ export const useDashboard = () => {
    */
   const approveReceipt = useCallback(async (session, phoneNumber, studentName, options = {}) => {
     try {
-      if (feesEnabled) {
+      if (feesEnabled || oneUseMpesa) {
         // 006Fixes / 06 (owner): `payment` is 'full' or 'partial' (+ amount),
         // chosen in the approve pop-up when the student owes.
         const result = await approveReceiptWithPayment({
@@ -408,6 +414,8 @@ export const useDashboard = () => {
           ...(options.amount ? { amount: options.amount } : {}),
           ...(options.amount && options.method ? { method: options.method } : {}),
           ...(options.reference ? { reference: options.reference } : {}),
+          // 015Fixes / 04: "Approve anyway" on a shared M-Pesa message.
+          ...(options.allowShared ? { allowShared: true } : {}),
         });
 
         const kes = (n) => `KES ${Number(n).toLocaleString('en-KE')}`;
@@ -426,11 +434,14 @@ export const useDashboard = () => {
       showSuccess(`Payment receipt approved for ${studentName}`);
       return { success: true };
     } catch (error) {
+      // 015Fixes / 04: the message's code is already used — the dashboard says
+      // by whom and offers "Approve anyway".
+      if (error?.code === 'mpesa_used') return { success: false, mpesaUsed: error.message };
       logger.error('Approve receipt failed', error);
       showError(error?.message ?? 'Failed to approve receipt. Please try again.');
       return { success: false };
     }
-  }, [feesEnabled, showSuccess, showError]);
+  }, [feesEnabled, oneUseMpesa, showSuccess, showError]);
 
   const declineReceipt = useCallback(async (session, phoneNumber, studentName) => {
     try {

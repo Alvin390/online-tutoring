@@ -438,6 +438,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 015Fixes: one M-Pesa message, one use. The register of codes (who used
+    // each one) and the refusals kept for the teacher are server-only: a
+    // readable register would tell anyone whose payment a code was, and a
+    // writable one would let a student allow themselves.
+    match /mpesaCodes/{document=**} {
+      allow read, write: if false;
+    }
+    match /mpesaRefusals/{document=**} {
+      allow read, write: if false;
+    }
+
     // Rate-limit counters. Written by the Admin SDK only; a client that could
     // write these could erase its own limit.
     match /rateLimits/{document=**} {
