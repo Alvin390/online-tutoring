@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { pageHtml } from './page.js';
 import { configured, passwordMatches, issueCookie, clearCookie, hasSession } from './lib/session.js';
-import { readRegistry, addSchool, removeSchool, RegistryError } from './lib/registry.js';
+import { readRegistry, addSchool, editSchool, removeSchool, publicSchool, RegistryError } from './lib/registry.js';
 import { schoolsTable } from './lib/table.js';
 import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
 
@@ -15,7 +15,8 @@ import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
  *   POST /login          { password } → the session cookie (owner password)
  *   POST /logout
  *   GET  /api/registry   the schools listed          (session)
- *   POST /api/registry   { action: add|remove, … }   (session, JSON)
+ *   POST /api/registry   { action: add|edit|remove, … }   (session, JSON;
+ *                        016Fixes / 06: v2 details; secrets never in or out)
  *   GET  /api/schools    one row per school, checked now  (session; 38b)
  *   GET/POST /api/settings  the daily digest's address   (session; 38c)
  *   scheduled            the daily digest (console/lib/digest.js)
@@ -69,13 +70,17 @@ async function login(request, env) {
 }
 
 async function registry(request, env) {
-  if (request.method === 'GET') return json(200, { schools: await readRegistry(env.CONSOLE_KV) });
+  const out = (list) => json(200, { schools: list.map(publicSchool) });
+  if (request.method === 'GET') return out(await readRegistry(env.CONSOLE_KV));
   if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
   const { body, error } = await readJson(request);
   if (error) return error;
   try {
-    if (body?.action === 'add') return json(200, { schools: await addSchool(env.CONSOLE_KV, body) });
-    if (body?.action === 'remove') return json(200, { schools: await removeSchool(env.CONSOLE_KV, String(body.id ?? '')) });
+    // 016Fixes / 06: a secret never comes from the page (provisioning seals it).
+    const { secret: _never, status: _status, ...fields } = body ?? {}; // eslint-disable-line no-unused-vars
+    if (body?.action === 'add') return out(await addSchool(env.CONSOLE_KV, fields, env));
+    if (body?.action === 'edit') return out(await editSchool(env.CONSOLE_KV, fields));
+    if (body?.action === 'remove') return out(await removeSchool(env.CONSOLE_KV, String(body.id ?? '')));
     return fail(400, 'bad_action', 'Unknown action.');
   } catch (err) {
     if (err instanceof RegistryError) return fail(err.status, err.code, err.message);

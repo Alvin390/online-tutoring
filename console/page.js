@@ -33,6 +33,13 @@ export function pageHtml(nonce) {
   [hidden] { display: none !important; }
   .card h2 { font-size: 16px; margin-top: 0; }
   .between { justify-content: space-between; }
+  .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); }
+  .badge.ready { color: var(--ok); border-color: var(--ok); } .badge.suspended, .badge.failed { color: var(--bad); border-color: var(--bad); }
+  .badge.provisioning, .badge.deleting { color: var(--warn); border-color: var(--warn); }
+  .edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+  .edit label { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); gap: 2px; }
+  .edit textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; min-height: 60px; }
+  .sub { display: block; font-size: 12px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -53,6 +60,7 @@ export function pageHtml(nonce) {
       <div class="row between">
         <span class="muted" id="checked">Not loaded yet.</span>
         <span class="row">
+          <input id="search" type="search" placeholder="Search name, contact, location" aria-label="Search schools" maxlength="80">
           <button type="button" id="refresh">Refresh</button>
           <button type="button" id="signout" class="link">Sign out</button>
         </span>
@@ -60,13 +68,13 @@ export function pageHtml(nonce) {
       <div class="scroll">
         <table aria-label="Schools">
           <thead><tr>
-            <th>School</th><th>Plan</th><th>Status</th><th>Days left</th><th>Last payment</th>
+            <th>School</th><th>State</th><th>Plan</th><th>Status</th><th>Days left</th><th>Last payment</th>
             <th>Usage</th><th>SMS units</th><th>Modes</th><th>Version</th><th></th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <p class="muted">Read-only. Changes are made in each school's own superadmin.</p>
+      <p class="muted">Plans and payments are changed in each school's own superadmin (the link on each row).</p>
     </div>
 
     <div class="card">
@@ -79,6 +87,23 @@ export function pageHtml(nonce) {
       </form>
       <p id="registry-error" class="bad" role="alert"></p>
       <ul id="registry" class="muted"></ul>
+      <form id="edit-form" class="card" hidden>
+        <h2 id="edit-title">Edit</h2>
+        <div class="edit">
+          <label>Name (console only)<input id="e-name" required maxlength="60"></label>
+          <label>Contact person<input id="e-person" maxlength="80"></label>
+          <label>Phone<input id="e-phone" maxlength="20" inputmode="tel"></label>
+          <label>Email<input id="e-email" type="email" maxlength="200"></label>
+          <label>Location<input id="e-location" maxlength="120"></label>
+          <label>Notes<textarea id="e-notes" maxlength="1000"></textarea></label>
+          <label>Slug<input id="e-slug" maxlength="40"></label>
+          <label>Worker name<input id="e-worker" maxlength="63"></label>
+          <label>Google project id<input id="e-project" maxlength="30"></label>
+        </div>
+        <p class="muted">The address is fixed. Slug, Worker and project id are entered once, then read-only.</p>
+        <div class="row"><button type="submit">Save</button><button type="button" id="edit-cancel" class="link">Cancel</button></div>
+        <p id="edit-error" class="bad" role="alert"></p>
+      </form>
     </div>
 
     <div class="card" id="digest-card">
@@ -104,10 +129,14 @@ export function pageHtml(nonce) {
     const res = await fetch('/api/registry', { credentials: 'same-origin' });
     if (res.status === 401) { show(false); return false; }
     const { schools } = await res.json();
+    known = schools;
     const ul = $('registry'); ul.textContent = '';
     for (const s of schools) {
       const li = document.createElement('li');
-      li.textContent = s.name + ' \\u2014 ' + s.url + (s.secretRef ? ' (' + s.secretRef + ')' : '') + ' ';
+      li.textContent = s.name + ' \\u2014 ' + s.url + (s.secretRef ? ' (' + s.secretRef + ')' : '') + (s.hasSecret ? ' (own secret)' : '') + ' ';
+      const ed = document.createElement('button'); ed.className = 'link'; ed.textContent = 'Edit';
+      ed.onclick = () => openEdit(s);
+      li.appendChild(ed); li.appendChild(document.createTextNode(' '));
       const rm = document.createElement('button'); rm.className = 'link'; rm.textContent = 'Remove';
       rm.onclick = async () => { if (!confirm('Remove ' + s.name + ' from the console?')) return; await post('/api/registry', { action: 'remove', id: s.id }); await refreshAll(); };
       li.appendChild(rm); ul.appendChild(li);
@@ -115,26 +144,65 @@ export function pageHtml(nonce) {
     return true;
   }
 
+  let known = [];
+  let editing = null;
+  const FIELDS = { 'e-person': 'person', 'e-phone': 'phone', 'e-email': 'email', 'e-location': 'location', 'e-notes': 'notes' };
+  const ONCE = { 'e-slug': 'slug', 'e-worker': 'workerName', 'e-project': 'firebaseProjectId' };
+  function openEdit(s) {
+    editing = s.id; $('edit-error').textContent = '';
+    $('edit-title').textContent = 'Edit ' + s.name;
+    $('e-name').value = s.name;
+    for (const [id, key] of Object.entries(FIELDS)) $(id).value = (s.contact || {})[key] || '';
+    for (const [id, key] of Object.entries(ONCE)) { $(id).value = s[key] || ''; $(id).readOnly = Boolean(s[key]); }
+    $('edit-form').hidden = false; $('e-name').focus();
+  }
+  $('edit-cancel').onclick = () => { $('edit-form').hidden = true; editing = null; };
+  $('edit-form').onsubmit = async (e) => {
+    e.preventDefault(); $('edit-error').textContent = '';
+    const contact = {}; for (const [id, key] of Object.entries(FIELDS)) contact[key] = $(id).value;
+    const body = { action: 'edit', id: editing, name: $('e-name').value, contact };
+    for (const [id, key] of Object.entries(ONCE)) if (!$(id).readOnly && $(id).value.trim()) body[key] = $(id).value.trim();
+    const res = await post('/api/registry', body);
+    if (!res.ok) { $('edit-error').textContent = (await res.json().catch(() => ({}))).error?.message || 'That did not work.'; return; }
+    $('edit-form').hidden = true; editing = null; await refreshAll();
+  };
+
+  let lastRows = [];
+  function matches(r, q) {
+    if (!q) return true;
+    const s = known.find((k) => k.id === r.id) || {};
+    const c = s.contact || {};
+    return [r.name, c.person, c.location, c.phone, c.email].some((v) => String(v || '').toLowerCase().includes(q));
+  }
+  const STATE = { ready: 'Ready', suspended: 'Suspended', provisioning: 'Provisioning\\u2026', failed: 'Failed', deleting: 'Deleting\\u2026' };
+  function drawRows() {
+    const q = $('search').value.trim().toLowerCase();
+    const body = $('rows'); body.textContent = '';
+    for (const r of lastRows.filter((x) => matches(x, q))) {
+      const tr = document.createElement('tr');
+      const name = cell(tr, r.name);
+      if (r.contactPerson || r.location) { const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = [r.contactPerson, r.location].filter(Boolean).join(' \\u00b7 '); name.appendChild(sub); }
+      const st = document.createElement('td'); const b = document.createElement('span'); b.className = 'badge ' + (r.state || 'ready'); b.textContent = STATE[r.state] || 'Ready'; st.appendChild(b); tr.appendChild(st);
+      if (!r.reachable) {
+        const td = cell(tr, "Can't reach this school (" + (r.error || 'no answer') + ')', 'bad'); td.colSpan = 8;
+      } else {
+        cell(tr, r.plan); cell(tr, r.status, r.statusClass); cell(tr, r.daysLeft, r.daysClass); cell(tr, r.lastPayment);
+        cell(tr, r.usage, r.usageClass); cell(tr, r.sms, r.smsClass); cell(tr, r.modes, r.modesClass); cell(tr, r.version);
+      }
+      const td = document.createElement('td'); const a = document.createElement('a');
+      a.href = r.superadminUrl; a.textContent = 'Superadmin'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      td.appendChild(a); tr.appendChild(td); body.appendChild(tr);
+    }
+  }
+  $('search').oninput = drawRows;
+
   async function loadTable() {
     $('refresh').disabled = true; $('checked').textContent = 'Checking every school\\u2026';
     try {
       const res = await fetch('/api/schools', { credentials: 'same-origin' });
       if (res.status === 401) { show(false); return; }
       const { rows, checkedAt } = await res.json();
-      const body = $('rows'); body.textContent = '';
-      for (const r of rows) {
-        const tr = document.createElement('tr');
-        cell(tr, r.name);
-        if (!r.reachable) {
-          const td = cell(tr, "Can't reach this school (" + (r.error || 'no answer') + ')', 'bad'); td.colSpan = 8;
-        } else {
-          cell(tr, r.plan); cell(tr, r.status, r.statusClass); cell(tr, r.daysLeft, r.daysClass); cell(tr, r.lastPayment);
-          cell(tr, r.usage, r.usageClass); cell(tr, r.sms, r.smsClass); cell(tr, r.modes, r.modesClass); cell(tr, r.version);
-        }
-        const td = document.createElement('td'); const a = document.createElement('a');
-        a.href = r.superadminUrl; a.textContent = 'Superadmin'; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        td.appendChild(a); tr.appendChild(td); body.appendChild(tr);
-      }
+      lastRows = rows; drawRows();
       $('checked').textContent = rows.length ? 'Checked ' + new Date(checkedAt).toLocaleString() : 'No schools yet: add one below.';
     } catch { $('checked').textContent = 'Could not load. Try Refresh.'; }
     finally { $('refresh').disabled = false; }

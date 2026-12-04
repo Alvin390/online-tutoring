@@ -53,7 +53,12 @@ function modesText(st) {
 }
 
 export function rowFor(school, result, now = Date.now()) {
-  const base = { id: school.id, name: school.name, url: school.url, superadminUrl: `${school.url}/superadmin` };
+  // 016Fixes / 06: the console's own details and status, for the badge and the search.
+  const base = {
+    id: school.id, name: school.name, url: school.url, superadminUrl: `${school.url}/superadmin`,
+    contactPerson: school.contact?.person ?? null, location: school.contact?.location ?? null,
+    state: school.status ?? 'ready',
+  };
   if (!result?.reachable) return { ...base, reachable: false, error: result?.error ?? 'no answer' };
   const st = result.status ?? {};
   const plan = st.plan;
