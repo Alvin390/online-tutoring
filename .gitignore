@@ -68,3 +68,6 @@ test-results
 # 013Fixes / 39: the owner console secret, piped into wrangler and deleted (console/README.md)
 .console-secret.tmp
 .console-kv.tmp
+
+# 016Fixes / 11: the per-school wrangler config the provisioning scripts write
+wrangler.school.json

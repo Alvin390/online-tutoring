@@ -7,6 +7,13 @@ import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
 import { signedPost } from './lib/schoolCall.js';
 import { readAudit, writeAudit } from './lib/consoleAudit.js';
 import { relayWebhook, readRelayLog, RELAY_PATH } from './lib/relay.js';
+import { openSecret } from './lib/secretBox.js';
+import {
+  checkSlug, checkSlugFree, checkLogins, checkState, projectIdFor, readRetired, retireSlug, welcomePack,
+} from './lib/newSchool.js';
+import {
+  createJob, dispatchJob, readJob, listJobs, recordStep, verifyOps, publicJob, JobError,
+} from './lib/jobs.js';
 
 /**
  * The owner console — 013Fixes / 38 (owner suggestion 9). A separate Worker
@@ -25,6 +32,11 @@ import { relayWebhook, readRelayLog, RELAY_PATH } from './lib/relay.js';
  *   POST /paystack/webhook  016Fixes / 09: the Paystack relay (Paystack's
  *                        signature, no session; console/lib/relay.js)
  *   GET  /api/relay      the relay's delivery log      (session)
+ *   016Fixes Release C (session): POST /api/schools/new, POST /api/schools/setup,
+ *                        GET /api/jobs, POST /api/jobs/retry, POST /api/fleet;
+ *                        POST /api/delete now deletes (a GitHub workflow)
+ *   GET  /api/ops/job, POST /api/ops/report   the workflows' signed calls
+ *                        (PROVISION_SECRET; no session)
  *   scheduled            the daily digest (console/lib/digest.js)
  */
 
@@ -188,9 +200,11 @@ async function suspension(request, env) {
 }
 
 /**
- * 016Fixes / 08: the delete request's checks (the work itself is phase 14):
- * the school's slug typed exactly, the console password again (checked HERE,
- * limited like sign-in), and for the pilot an extra tick. Audited.
+ * 016Fixes / 08 + 14: delete a school. The checks: the slug typed exactly,
+ * the console password again (checked HERE, limited like sign-in), and for
+ * the pilot an extra tick. Then: the school is suspended (no new activity),
+ * marked Deleting, and the delete workflow removes its Worker and its Google
+ * project; the console forgets it when the workflow reports done.
  */
 async function deleteRequest(request, env) {
   if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
@@ -209,13 +223,186 @@ async function deleteRequest(request, env) {
       await writeAudit(env.CONSOLE_KV, { action: 'school.delete', school, outcome: 'refused (password)' });
       return fail(401, 'wrong_password', 'Wrong password.');
     }
-    if (isPilot(school) && body?.pilotConfirmed !== true) return fail(400, 'pilot_unconfirmed', 'Tick "This is the pilot school" to go on.');
-    await writeAudit(env.CONSOLE_KV, { action: 'school.delete', school, outcome: 'confirmed (not available yet)' });
-    return fail(501, 'not_yet', 'The checks passed, but deleting a school arrives with Release C. Nothing was removed.');
+    const pilot = isPilot(school);
+    if (pilot && body?.pilotConfirmed !== true) return fail(400, 'pilot_unconfirmed', 'Tick "This is the pilot school" to go on.');
+    if (!school.workerName || !school.firebaseProjectId) return fail(409, 'no_ids', 'Enter the Worker and project id in Edit first.');
+    if (school.status === 'ready' || school.status === 'suspended') {
+      await signedPost(school, env, '/api/platform/admin', { action: 'suspend', message: 'This school is closing.' }).catch(() => null);
+    }
+    await setStatus(env.CONSOLE_KV, school.id, 'deleting');
+    const job = await createJob(env.CONSOLE_KV, { kind: 'delete', schoolId: school.id, pilotConfirmed: pilot });
+    const started = await dispatchJob(env, job);
+    await writeAudit(env.CONSOLE_KV, { action: 'school.delete', school, detail: { job: job.id }, outcome: started.ok ? 'started' : 'waiting (GitHub)' });
+    return json(202, { ok: true, job: publicJob(job), message: started.message });
+  } catch (err) {
+    if (err instanceof RegistryError || err instanceof JobError) return fail(err.status, err.code, err.message);
+    throw err;
+  }
+}
+
+/**
+ * 016Fixes / 12: "Create school". Everything is checked first; the three
+ * passwords are checked and DROPPED (the page keeps them until the school is
+ * up, then calls /api/schools/setup). The school's console secret is made
+ * here and sealed; the workflow reads it over its signed call.
+ */
+async function newSchool(request, env) {
+  if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
+  if (!env.WORKERS_SUBDOMAIN || !env.CONSOLE_KV_KEY) return fail(503, 'not_set_up', 'Creating schools is not set up on this console yet.');
+  const { body, error } = await readJson(request);
+  if (error) return error;
+  try {
+    const slug = checkSlug(body?.slug);
+    checkState(body?.state);
+    checkLogins(body?.logins);
+    checkSlugFree(slug, await readRegistry(env.CONSOLE_KV), await readRetired(env.CONSOLE_KV));
+    const list = await addSchool(env.CONSOLE_KV, {
+      name: body?.name, contact: body?.contact, url: `https://${slug}.${env.WORKERS_SUBDOMAIN}.workers.dev`,
+      slug, workerName: slug, firebaseProjectId: projectIdFor(slug), status: 'provisioning',
+      secret: randomBytes(32).toString('hex'),
+    }, env);
+    const school = list.find((s) => s.slug === slug);
+    const job = await createJob(env.CONSOLE_KV, { kind: 'provision', schoolId: school.id });
+    const started = await dispatchJob(env, job);
+    await writeAudit(env.CONSOLE_KV, { action: 'school.create', school, detail: { job: job.id, state: body.state.kind, tier: body.state.tier }, outcome: started.ok ? 'started' : 'waiting (GitHub)' });
+    return json(202, { ok: true, school: publicSchool(school), job: publicJob({ ...job, dispatch: started }), message: started.message });
+  } catch (err) {
+    if (err instanceof RegistryError || err instanceof JobError) return fail(err.status, err.code, err.message);
+    throw err;
+  }
+}
+
+/**
+ * 016Fixes / 12: once the school is up, the console itself sends the three
+ * logins and the first state to its signed setup (the passwords go straight
+ * from here to the school, never through GitHub; nothing is kept). Then the
+ * school is Ready and the welcome pack is shown once (no passwords).
+ */
+async function finishSetup(request, env) {
+  if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
+  const { body, error } = await readJson(request);
+  if (error) return error;
+  try {
+    const school = await findSchool(env, body?.id);
+    if (school.status !== 'provisioning' && school.status !== 'ready') return fail(409, 'wrong_state', 'This school is not waiting for its setup.');
+    const state = checkState(body?.state);
+    const logins = checkLogins(body?.logins);
+    const r = await signedPost(school, env, '/api/platform/setup', { owner: logins.owner, superadmin: logins.superadmin, developer: logins.developer, state }, { timeoutMs: 20_000 });
+    await writeAudit(env.CONSOLE_KV, { action: 'school.setup', school, detail: { state: state.kind, tier: state.tier }, outcome: r.ok ? 'done' : `refused (${r.status})` });
+    if (r.status === 0 || r.status >= 500) return fail(409, 'not_ready', 'The school is not answering yet. Wait for its last step, then try again.');
+    if (!r.ok) return fail(r.status === 409 ? 409 : 400, r.body?.error?.code ?? 'school_refused', r.body?.error?.message ?? r.error ?? 'The school refused.');
+    const saved = await setStatus(env.CONSOLE_KV, school.id, 'ready');
+    return json(200, { ok: true, school: publicSchool(saved), welcome: welcomePack(saved, logins, state) });
   } catch (err) {
     if (err instanceof RegistryError) return fail(err.status, err.code, err.message);
     throw err;
   }
+}
+
+async function jobs(request, env) {
+  if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
+  const id = new URL(request.url).searchParams.get('id');
+  if (id) {
+    const job = await readJob(env.CONSOLE_KV, id);
+    return job ? json(200, { job: publicJob(job) }) : fail(404, 'not_found', 'No such job.');
+  }
+  return json(200, { jobs: (await listJobs(env.CONSOLE_KV)).map(publicJob) });
+}
+
+/** Re-runs a failed or waiting job (each step skips what is already done). */
+async function retryJob(request, env) {
+  const { body, error } = await readJson(request);
+  if (error) return error;
+  const job = await readJob(env.CONSOLE_KV, body?.id);
+  if (!job) return fail(404, 'not_found', 'No such job.');
+  if (job.state !== 'failed' && job.state !== 'waiting') return fail(409, 'not_retryable', 'Only a failed or waiting job can be run again.');
+  if (job.kind === 'provision' && job.schoolId) {
+    const school = (await readRegistry(env.CONSOLE_KV)).find((s) => s.id === job.schoolId);
+    if (!school) return fail(409, 'gone', 'That school is no longer listed.');
+    if (school.status === 'failed') await setStatus(env.CONSOLE_KV, school.id, 'provisioning');
+  }
+  const started = await dispatchJob(env, job);
+  await writeAudit(env.CONSOLE_KV, { action: `job.retry.${job.kind}`, school: null, detail: { job: job.id }, outcome: started.ok ? 'started' : 'waiting (GitHub)' });
+  return json(started.ok ? 202 : 200, { ok: started.ok, job: publicJob(await readJob(env.CONSOLE_KV, job.id) ?? job), message: started.message });
+}
+
+/**
+ * 016Fixes / 13: "Release to all schools" (the build the pilot runs goes to
+ * every other ready or suspended school, one at a time, stopping at the first
+ * failure), or "Roll back" one school to its previous version.
+ */
+async function fleet(request, env) {
+  const { body, error } = await readJson(request);
+  if (error) return error;
+  const all = await readRegistry(env.CONSOLE_KV);
+  let targets;
+  let mode;
+  if (body?.action === 'release') {
+    mode = 'release';
+    targets = all.filter((s) => (s.status === 'ready' || s.status === 'suspended') && !isPilot(s) && s.workerName).map((s) => s.id);
+    if (!targets.length) return fail(400, 'no_schools', 'There is no school besides the pilot to release to.');
+  } else if (body?.action === 'rollback') {
+    mode = 'rollback';
+    const school = all.find((s) => s.id === String(body?.id ?? ''));
+    if (!school) return fail(404, 'not_found', 'That school is not listed.');
+    if (isPilot(school)) return fail(400, 'pilot', 'Roll the pilot back with its own release flow (promote its previous version).');
+    if (!school.workerName) return fail(409, 'no_worker', 'This school has no Worker.');
+    targets = [school.id];
+  } else return fail(400, 'bad_action', 'Release or roll back?');
+  const job = await createJob(env.CONSOLE_KV, { kind: 'fleet', targets, mode });
+  const started = await dispatchJob(env, job);
+  await writeAudit(env.CONSOLE_KV, { action: `fleet.${mode}`, school: null, detail: { job: job.id, schools: targets.length }, outcome: started.ok ? 'started' : 'waiting (GitHub)' });
+  return json(202, { ok: started.ok, job: publicJob(job), message: started.message });
+}
+
+/** The workflows' view of their job (signed). */
+async function opsJob(request, env) {
+  if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
+  const check = await verifyOps(request, env);
+  if (!check.ok) return fail(check.status, check.code, 'Not allowed.');
+  const job = await readJob(env.CONSOLE_KV, new URL(request.url).searchParams.get('id'));
+  if (!job) return fail(404, 'not_found', 'No such job.');
+  const all = await readRegistry(env.CONSOLE_KV);
+  const view = (s) => ({ id: s.id, slug: s.slug, workerName: s.workerName, projectId: s.firebaseProjectId, url: s.url, status: s.status, pilot: isPilot(s) });
+  if (job.kind === 'fleet') {
+    return json(200, { job: { id: job.id, kind: job.kind, mode: job.mode, targets: (job.targets ?? []).map((id) => all.find((s) => s.id === id)).filter(Boolean).map(view) } });
+  }
+  const school = all.find((s) => s.id === job.schoolId);
+  if (!school) return fail(409, 'gone', 'That school is no longer listed.');
+  const out = { id: job.id, kind: job.kind, ...view(school) };
+  if (job.kind === 'provision') out.consoleSecret = school.secret ? openSecret(env, school.secret) : null;
+  if (job.kind === 'delete') out.pilotConfirmed = job.pilotConfirmed === true;
+  return json(200, { job: out });
+}
+
+/** A workflow's step report (signed). The last step of a delete removes the school here. */
+async function opsReport(request, env) {
+  if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
+  const check = await verifyOps(request, env);
+  if (!check.ok) return fail(check.status, check.code, 'Not allowed.');
+  let body;
+  try { body = JSON.parse(check.raw); } catch { return fail(400, 'bad_json', 'Bad JSON.'); }
+  try {
+    const job = await recordStep(env.CONSOLE_KV, body?.id, body ?? {});
+    const all = await readRegistry(env.CONSOLE_KV);
+    const school = all.find((s) => s.id === job.schoolId);
+    if (job.kind === 'provision' && body.status === 'failed' && school?.status === 'provisioning') await setStatus(env.CONSOLE_KV, school.id, 'failed');
+    if (job.kind === 'delete' && body.step === 'done' && body.status === 'ok' && school) await forgetSchool(env, school);
+    return json(200, { ok: true, state: job.state });
+  } catch (err) {
+    if (err instanceof JobError || err instanceof RegistryError) return fail(err.status, err.code, err.message);
+    throw err;
+  }
+}
+
+/** 016Fixes / 14: no trace but the audit line (its entry, sealed secret, relay records). */
+async function forgetSchool(env, school, now = Date.now()) {
+  await removeSchool(env.CONSOLE_KV, school.id);
+  await retireSlug(env.CONSOLE_KV, school.slug, now);
+  const log = await readRelayLog(env.CONSOLE_KV);
+  const scrubbed = log.map((e) => ({ ...e, results: (e.results ?? []).filter((r) => r.id !== school.id) }));
+  await env.CONSOLE_KV.put('relayLog', JSON.stringify(scrubbed)).catch(() => {});
+  await writeAudit(env.CONSOLE_KV, { action: 'school.deleted', school: { id: school.id, name: school.name }, detail: { on: new Date(now).toISOString().slice(0, 10) }, outcome: `deleted ${school.name} on ${new Date(now).toISOString().slice(0, 10)}` });
 }
 
 async function relayLog(request, env) {
@@ -233,7 +420,12 @@ export const API_ROUTES = {
   '/api/registry': registry, '/api/schools': schools, '/api/settings': settings,
   '/api/logins': logins, '/api/audit': audit, '/api/suspension': suspension, '/api/delete': deleteRequest,
   '/api/relay': relayLog,
+  '/api/schools/new': newSchool, '/api/schools/setup': finishSetup,
+  '/api/jobs': jobs, '/api/jobs/retry': retryJob, '/api/fleet': fleet,
 };
+
+/** The workflows' signed routes (no session; PROVISION_SECRET). */
+export const OPS_ROUTES = { '/api/ops/job': opsJob, '/api/ops/report': opsReport };
 
 export async function handle(request, env, ctx) {
   const { pathname } = new URL(request.url);
@@ -241,6 +433,7 @@ export async function handle(request, env, ctx) {
   if (pathname === '/login' && request.method === 'POST') return login(request, env);
   if (pathname === RELAY_PATH) return relayWebhook(request, env);
   if (pathname === '/logout' && request.method === 'POST') return json(200, { ok: true }, { 'set-cookie': clearCookie() });
+  if (OPS_ROUTES[pathname]) return OPS_ROUTES[pathname](request, env, ctx);
   if (pathname.startsWith('/api/')) {
     if (!hasSession(request, env)) return fail(401, 'signed_out', 'Sign in first.');
     const route = API_ROUTES[pathname];
