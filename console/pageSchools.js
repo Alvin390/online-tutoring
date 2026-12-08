@@ -23,6 +23,20 @@ export const schoolsStyle = `
   .edit legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
   select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   input, select, textarea { max-width: 100%; box-sizing: border-box; }
+  button.plain { background: #fff; color: #1d2329; border-color: var(--line); }
+  button.plain:hover { background: #f0f2f5; border-color: #b8bfc8; }
+  button.plain.risky { color: var(--bad); border-color: var(--bad); }
+  button.plain.risky:hover { background: #fef3f2; }
+  button:focus-visible { outline: 2px solid #3056d3; outline-offset: 2px; }
+  .schools { list-style: none; margin: 0 0 12px; padding: 0; }
+  .schools li { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .schools .who { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+  .schools .who strong { font-size: 15px; margin-right: 8px; }
+  .schools .who a { display: block; font-size: 13px; color: var(--muted); }
+  .schools .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .schools .acts button { font-size: 14px; min-height: 36px; }
+  .byhand summary { cursor: pointer; color: var(--muted); font-size: 13px; } .byhand form { margin-top: 10px; }
+  @media (max-width: 600px) { .schools .acts { width: 100%; display: grid; grid-template-columns: 1fr 1fr; } .schools .acts button { min-height: 44px; } }
   #progress-steps { padding-left: 20px; } .pack { border-color: var(--ok); overflow-wrap: anywhere; }
 `;
 
@@ -221,16 +235,39 @@ export const schoolsScript = `
     box.hidden = false;
   }
 
-  // The extra buttons on a school in the list.
-  function schoolButtons(li, s) {
-    const add = (text, fn) => { const b = document.createElement('button'); b.className = 'link'; b.textContent = text; b.onclick = fn; li.appendChild(b); li.appendChild(document.createTextNode(' ')); };
-    if (s.status === 'provisioning' && !s.pilot) add('Finish setup', () => openNew(s));
+  // One school in the list: its name, state and link, then its buttons.
+  function schoolRow(s) {
+    const li = document.createElement('li');
+    const who = document.createElement('div'); who.className = 'who';
+    const name = document.createElement('strong'); name.textContent = s.name; who.appendChild(name);
+    const tag = (text, cls) => { const b = document.createElement('span'); b.className = 'badge ' + cls; b.textContent = text; who.appendChild(b); who.appendChild(document.createTextNode(' ')); };
+    tag(STATE[s.status] || 'Ready', s.status || 'ready');
+    if (s.pilot) tag('Pilot', '');
+    const a = document.createElement('a'); a.href = s.url; a.textContent = s.url.replace('https://', ''); a.target = '_blank'; a.rel = 'noopener noreferrer'; who.appendChild(a);
+    li.appendChild(who);
+
+    const acts = document.createElement('div'); acts.className = 'acts'; li.appendChild(acts);
+    const add = (text, cls, fn, hint) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.onclick = fn;
+      b.setAttribute('aria-label', text + ': ' + s.name); if (hint) b.title = hint;
+      acts.appendChild(b);
+    };
+    if (s.status === 'provisioning' && !s.pilot) add('Finish setup', '', () => openNew(s));
+    add('Edit', 'plain', () => openEdit(s));
+    add('Logins', 'plain', () => openLogins(s));
     if (!s.pilot && s.workerName && (s.status === 'ready' || s.status === 'suspended')) {
-      add('Roll back', async () => {
+      add('Roll back', 'plain', async () => {
         if (!confirm('Put ' + s.name + ' back on its previous version?')) return;
         await startFleet({ action: 'rollback', id: s.id }, s.name);
-      });
+      }, 'Back to the version before the last update');
     }
+    add(s.status === 'suspended' ? 'Reactivate' : 'Suspend', 'plain', () => openSuspend(s));
+    add('Remove from list', 'plain', async () => {
+      if (!confirm('Take ' + s.name + ' off this list? The school itself keeps running, and you can no longer manage or delete it from here.')) return;
+      await post('/api/registry', { action: 'remove', id: s.id }); await refreshAll();
+    }, 'Only takes it off this list; the school keeps running');
+    add('Delete…', 'plain risky', () => openDelete(s), 'Deletes the school and all its data');
+    return li;
   }
   async function startFleet(body, school) {
     const r = await reply(await post('/api/fleet', body));
