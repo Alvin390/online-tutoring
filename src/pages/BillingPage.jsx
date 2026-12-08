@@ -252,8 +252,9 @@ export default function BillingPage() {
   const handleResume = async () => {
     setBusy(true);
     try {
-      await resumeSubscription();
-      showSuccess('Your subscription will continue as normal.');
+      const result = await resumeSubscription();
+      if (result?.manualRenewalNeeded) showError(result.note);
+      else showSuccess('Your subscription will continue as normal.');
       await refresh();
     } catch (err) {
       showError(err?.message ?? 'Could not resume. Please try again.');

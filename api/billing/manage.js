@@ -1,11 +1,11 @@
 import { createHandler } from '../_lib/handler.js';
 import { getDb, FieldValue } from '../_lib/firebaseAdmin.js';
 import { z, tierSchema } from '../_lib/validate.js';
-import { badRequest, notFound } from '../_lib/errors.js';
+import { ApiError, badRequest, notFound } from '../_lib/errors.js';
 import {
   disableSubscription,
-  enableSubscription,
   createSubscription,
+  fetchSubscription,
   planCodeForTier,
 } from '../_lib/paystack.js';
 import { STATUS, publicProjection, toMillis } from '../_lib/subscription.js';
@@ -35,6 +35,29 @@ const schema = z
     tier: tierSchema.optional(),
   })
   .strict();
+
+/**
+ * 019Fixes — starts the card's automatic payments again, from the end of the
+ * month already paid for. Always a NEW subscription: Paystack refuses to switch
+ * a cancelled one back on ("cannot be reactivated"). Throws if it can't.
+ * @returns what subscription/current keeps about it
+ */
+async function renewFromCard(sub, authorization = sub.paystackAuthorizationCode) {
+  const startDate = toMillis(sub.currentPeriodEnd);
+  if (!sub.paystackCustomerCode || !authorization || !startDate) throw new Error('No saved card to charge.');
+  const plan = planCodeForTier(sub.nextTier ?? sub.tier);
+  const created = await createSubscription({ customer: sub.paystackCustomerCode, plan, authorization, startDate });
+  if (!created?.subscription_code) throw new Error('Paystack gave no subscription.');
+  return {
+    renewalMode: 'auto',
+    paystackSubscriptionCode: created.subscription_code,
+    paystackEmailToken: created.email_token ?? null,
+    paystackPlanCode: plan,
+    paystackAuthorizationCode: authorization,
+  };
+}
+
+const RENEW_BY_HAND = 'Your plan stays as it is, but please renew manually at the end of this period.';
 
 export default createHandler({
   method: 'POST',
@@ -103,12 +126,14 @@ export default createHandler({
       case 'cancel': {
         // Reversible until the period actually ends. The UI states the exact
         // date access stops, so nobody cancels expecting an immediate refund.
-        if (sub.paystackSubscriptionCode && sub.paystackEmailToken) {
+        // 019Fixes: with a downgrade waiting, the cheaper subscription is the
+        // one still due to be charged (the current one is already off).
+        const waiting = sub.scheduledTierChange?.newSubscriptionCode ? sub.scheduledTierChange : null;
+        const code = waiting ? waiting.newSubscriptionCode : sub.paystackSubscriptionCode;
+        const emailToken = waiting ? waiting.newEmailToken : sub.paystackEmailToken;
+        if (code && emailToken) {
           try {
-            await disableSubscription({
-              code: sub.paystackSubscriptionCode,
-              token: sub.paystackEmailToken,
-            });
+            await disableSubscription({ code, token: emailToken });
           } catch (err) {
             // Local cancellation still stands; the cron reconciles. Better to
             // honour the teacher's intent than to fail on a provider hiccup.
@@ -119,6 +144,7 @@ export default createHandler({
         const patch = {
           cancelAtPeriodEnd: true,
           status: STATUS.CANCELLED,
+          ...(waiting ? { scheduledTierChange: null } : {}),
           updatedAt: FieldValue.serverTimestamp(),
         };
         await ref.set(patch, { merge: true });
@@ -149,14 +175,52 @@ export default createHandler({
         if (sub.cancelAtPeriodEnd !== true) {
           throw badRequest('This subscription is not scheduled to cancel.');
         }
-        const patch = {
-          cancelAtPeriodEnd: false,
-          status: STATUS.ACTIVE,
-          updatedAt: FieldValue.serverTimestamp(),
-        };
-        await ref.set(patch, { merge: true });
+        const end = toMillis(sub.currentPeriodEnd);
+        if (end != null && end <= Date.now()) {
+          throw new ApiError(409, 'already_ended', 'Your plan has already ended. Choose a plan below to start again.');
+        }
+
+        // 019Fixes: a card school was told it renews, but Paystack never charged
+        // it again. Ask Paystack first (nothing changes if it can't answer): if
+        // the cancel never reached it, the subscription is still on, and a second
+        // one would charge twice.
+        const byCard = sub.renewalMode === 'auto' && Boolean(sub.paystackSubscriptionCode) && sub.grantedBySuperadmin !== true;
+        let held = null;
+        if (byCard) {
+          try {
+            held = await fetchSubscription(sub.paystackSubscriptionCode);
+          } catch (err) {
+            if (!(err?.status < 500)) throw err; // 4xx: Paystack doesn't know it, so it is off
+          }
+        }
+        const restart = byCard && !['active', 'attention'].includes(held?.status);
+
+        // Kept first, as a plan paid by hand, so a second press starts nothing
+        // and a card that can't be set up again gets the usual reminders.
+        await db.runTransaction(async (tx) => {
+          const current = (await tx.get(ref)).data();
+          if (current?.cancelAtPeriodEnd !== true) throw badRequest('This subscription is not scheduled to cancel.');
+          tx.set(ref, {
+            cancelAtPeriodEnd: false,
+            status: STATUS.ACTIVE,
+            ...(restart ? { renewalMode: 'manual' } : {}),
+            updatedAt: FieldValue.serverTimestamp(),
+          }, { merge: true });
+        });
+
+        let manualRenewalNeeded = false;
+        if (restart) {
+          try {
+            const onPaystack = held?.authorization?.reusable === true ? held.authorization.authorization_code : null;
+            await ref.set(await renewFromCard(sub, onPaystack ?? sub.paystackAuthorizationCode), { merge: true });
+          } catch (err) {
+            log.error('Could not start the card payments again', err);
+            manualRenewalNeeded = true;
+          }
+        }
         invalidatePlanCache();
-        await db.doc('subscription/public').set(publicProjection({ ...sub, ...patch }, await readBillingSettings(db)), { merge: false });
+        const after = (await ref.get()).data();
+        await db.doc('subscription/public').set(publicProjection(after, await readBillingSettings(db)), { merge: false });
 
         await tryWriteAudit(
           {
@@ -164,13 +228,13 @@ export default createHandler({
             actor: user.uid,
             actorRole: user.role,
             before,
-            after: patch,
+            after: { status: STATUS.ACTIVE, cancelAtPeriodEnd: false, renewalMode: after.renewalMode ?? null },
             context: { requestId: log.requestId, change: 'resume' },
           },
           log
         );
 
-        return { ok: true, status: STATUS.ACTIVE };
+        return { ok: true, status: STATUS.ACTIVE, manualRenewalNeeded, ...(manualRenewalNeeded ? { note: RENEW_BY_HAND } : {}) };
       }
 
       case 'schedule_downgrade': {
@@ -288,6 +352,7 @@ export default createHandler({
         if (!scheduled?.tier) throw badRequest('No plan change is scheduled.', 'nothing_scheduled');
 
         let manualRenewalNeeded = false;
+        let renewals = {};
 
         if (scheduled.newSubscriptionCode) {
           try {
@@ -305,12 +370,12 @@ export default createHandler({
           }
 
           try {
-            await enableSubscription({ code: scheduled.previousSubscriptionCode, token: scheduled.previousEmailToken });
+            renewals = await renewFromCard(sub);
           } catch (err) {
-            // The cheaper plan is off, but the original could not be switched
-            // back on: no automatic renewal at period end. The teacher is told
+            // The cheaper plan is off, but the original could not be started
+            // again: no automatic renewal at period end. The teacher is told
             // plainly and the case is flagged for a human.
-            log.error('Could not re-enable the original subscription', err);
+            log.error('Could not start the original subscription again', err);
             manualRenewalNeeded = true;
             await tryWriteAudit(
               { action: AuditAction.SUBSCRIPTION_CHANGED, actor: user.uid, actorRole: user.role,
@@ -324,7 +389,7 @@ export default createHandler({
 
         const patch = {
           scheduledTierChange: null,
-          ...(manualRenewalNeeded ? { renewalMode: 'manual' } : {}),
+          ...(manualRenewalNeeded ? { renewalMode: 'manual' } : renewals),
           updatedAt: FieldValue.serverTimestamp(),
         };
         await ref.set(patch, { merge: true });
@@ -348,7 +413,7 @@ export default createHandler({
           tier: sub.tier,
           manualRenewalNeeded,
           ...(manualRenewalNeeded
-            ? { note: 'Your plan stays as it is, but please renew manually at the end of this period.' }
+            ? { note: RENEW_BY_HAND }
             : {}),
         };
       }

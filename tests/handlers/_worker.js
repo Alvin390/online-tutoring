@@ -206,6 +206,9 @@ export function installFetchGuard() {
         if (found.status === 'cancelled') return json({ status: false, message: 'Cannot generate link for subscriptions with status: cancelled' }, 400);
         return json({ status: true, message: 'Link generated', data: { link: `https://paystack.com/manage/subscriptions/${asked[1]}x?subscription_token=fake.token.here` } });
       }
+      if (pathname === '/subscription/enable') {
+        return json({ status: false, message: 'Subscription has been cancelled, and cannot be reactivated' }, 400);
+      }
       if (pathname === '/subscription' && call.method === 'POST') {
         return json({ status: true, data: { subscription_code: `SUB_fake_${fakes.paystack.seq}`, email_token: `tok_${fakes.paystack.seq}` } });
       }

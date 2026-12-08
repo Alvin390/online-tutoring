@@ -275,13 +275,8 @@ export async function createSubscription({ customer, plan, authorization, startD
   });
 }
 
-/** Re-enables a disabled subscription (paystack_docs.txt:2258). */
-export async function enableSubscription({ code, token }) {
-  return paystackFetch('/subscription/enable', {
-    method: 'POST',
-    body: { code, token },
-  });
-}
+// No "enable": Paystack refuses to switch a cancelled subscription back on, whatever
+// its docs say (019Fixes; seen in test mode). Start a new one instead.
 
 /**
  * The tier a plan code belongs to, in the current mode — the inverse of
