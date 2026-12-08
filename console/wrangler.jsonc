@@ -24,10 +24,20 @@
   ],
 
   // The daily digest: 04:00 UTC = 07:00 Nairobi.
-  "triggers": { "crons": ["0 4 * * *"] }
+  "triggers": { "crons": ["0 4 * * *"] },
+
+  // 016Fixes / 12: new schools are made at <slug>.<WORKERS_SUBDOMAIN>.workers.dev,
+  // by the workflows of this repository.
+  "vars": {
+    "WORKERS_SUBDOMAIN": "alvinkariuki07",
+    "GITHUB_REPO": "Alvin390/online-tutoring"
+  }
 
   // Secrets (npx wrangler secret put <NAME> -c console/wrangler.jsonc):
   //   CONSOLE_PASSWORD, CONSOLE_SESSION_SECRET, CONSOLE_SECRET (the same value
   //   as the schools'), and for the digest GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET,
-  //   GMAIL_REFRESH_TOKEN, GMAIL_SENDER.
+  //   GMAIL_REFRESH_TOKEN, GMAIL_SENDER. 016Fixes: CONSOLE_KV_KEY (seals the
+  //   schools' secrets), PAYSTACK_SECRET_KEY_LIVE / _TEST (the relay),
+  //   PROVISION_SECRET (the workflows' signed calls), GITHUB_DISPATCH_TOKEN
+  //   (a fine-grained token: Actions read/write on this repository only).
 }

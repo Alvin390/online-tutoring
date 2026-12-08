@@ -3,6 +3,7 @@ import { pageHtml } from './page.js';
 import { configured, passwordMatches, issueCookie, clearCookie, hasSession } from './lib/session.js';
 import { readRegistry, addSchool, editSchool, removeSchool, publicSchool, setStatus, isPilot, RegistryError } from './lib/registry.js';
 import { schoolsTable } from './lib/table.js';
+import { buildOf, markBehind } from './lib/builds.js';
 import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
 import { signedPost } from './lib/schoolCall.js';
 import { readAudit, writeAudit } from './lib/consoleAudit.js';
@@ -12,7 +13,7 @@ import {
   checkSlug, checkSlugFree, checkLogins, checkState, projectIdFor, readRetired, retireSlug, welcomePack,
 } from './lib/newSchool.js';
 import {
-  createJob, dispatchJob, readJob, listJobs, recordStep, verifyOps, publicJob, JobError,
+  createJob, dispatchJob, readJob, listJobs, recordStep, verifyOps, publicJob, isRetryable, JobError,
 } from './lib/jobs.js';
 
 /**
@@ -110,8 +111,9 @@ async function registry(request, env) {
 async function schools(request, env) {
   if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
   const checkedAt = Date.now();
-  const rows = await schoolsTable(await readRegistry(env.CONSOLE_KV), env, { now: checkedAt });
-  return json(200, { rows, checkedAt });
+  const list = await readRegistry(env.CONSOLE_KV);
+  const [rows, builds] = await Promise.all([schoolsTable(list, env, { now: checkedAt }), Promise.all(list.map((s) => buildOf(s)))]);
+  return json(200, { rows: markBehind(rows, list, builds), checkedAt });
 }
 
 /** 38c: the daily digest's address (a console setting). */
@@ -289,7 +291,8 @@ async function finishSetup(request, env) {
     const logins = checkLogins(body?.logins);
     const r = await signedPost(school, env, '/api/platform/setup', { owner: logins.owner, superadmin: logins.superadmin, developer: logins.developer, state }, { timeoutMs: 20_000 });
     await writeAudit(env.CONSOLE_KV, { action: 'school.setup', school, detail: { state: state.kind, tier: state.tier }, outcome: r.ok ? 'done' : `refused (${r.status})` });
-    if (r.status === 0 || r.status >= 500) return fail(409, 'not_ready', 'The school is not answering yet. Wait for its last step, then try again.');
+    // 404: the Worker is not there yet, or its console secret is not live yet.
+    if (r.status === 0 || r.status === 404 || r.status >= 500) return fail(409, 'not_ready', 'The school is not answering yet. Wait for its last step, then try again.');
     if (!r.ok) return fail(r.status === 409 ? 409 : 400, r.body?.error?.code ?? 'school_refused', r.body?.error?.message ?? r.error ?? 'The school refused.');
     const saved = await setStatus(env.CONSOLE_KV, school.id, 'ready');
     return json(200, { ok: true, school: publicSchool(saved), welcome: welcomePack(saved, logins, state) });
@@ -315,7 +318,7 @@ async function retryJob(request, env) {
   if (error) return error;
   const job = await readJob(env.CONSOLE_KV, body?.id);
   if (!job) return fail(404, 'not_found', 'No such job.');
-  if (job.state !== 'failed' && job.state !== 'waiting') return fail(409, 'not_retryable', 'Only a failed or waiting job can be run again.');
+  if (!isRetryable(job)) return fail(409, 'not_retryable', 'Only a failed, waiting or stuck job can be run again.');
   if (job.kind === 'provision' && job.schoolId) {
     const school = (await readRegistry(env.CONSOLE_KV)).find((s) => s.id === job.schoolId);
     if (!school) return fail(409, 'gone', 'That school is no longer listed.');

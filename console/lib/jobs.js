@@ -22,10 +22,25 @@ export async function readJob(kv, id) {
   return kv.get(`job:${id}`, 'json');
 }
 
+/** KV refuses more than about one write a second to one key (429): wait and try again. */
+export async function putPatiently(kv, key, value, options, { tries = 4, waitMs = 1200 } = {}) {
+  for (let i = 1; ; i += 1) {
+    try { await kv.put(key, value, options); return; } catch (err) {
+      if (i >= tries) throw err;
+      await new Promise((r) => { setTimeout(r, waitMs); });
+    }
+  }
+}
+
 async function saveJob(kv, job) {
-  await kv.put(`job:${job.id}`, JSON.stringify(job), { expirationTtl: 90 * 86_400 });
+  await putPatiently(kv, `job:${job.id}`, JSON.stringify(job), { expirationTtl: 90 * 86_400 });
   return job;
 }
+
+/** Longer than any workflow's timeout (30 min): a job silent this long has died on GitHub. */
+export const STUCK_MS = 40 * 60_000;
+export const isRetryable = (job, now = Date.now()) => job.state === 'failed' || job.state === 'waiting'
+  || ((job.state === 'running' || job.state === 'queued') && now - job.updatedAt > STUCK_MS);
 
 export async function listJobs(kv) {
   const ids = (await kv.get(INDEX, 'json')) ?? [];
@@ -41,7 +56,7 @@ export async function createJob(kv, { kind, schoolId = null, targets = null, mod
   };
   await saveJob(kv, job);
   const ids = ((await kv.get(INDEX, 'json')) ?? []).filter((x) => x !== job.id);
-  await kv.put(INDEX, JSON.stringify([job.id, ...ids].slice(0, KEEP)));
+  await putPatiently(kv, INDEX, JSON.stringify([job.id, ...ids].slice(0, KEEP)));
   return job;
 }
 
@@ -66,7 +81,7 @@ export async function dispatchJob(env, job, { fetchImpl = (...a) => fetch(...a),
         },
         body: JSON.stringify({ ref: env.GITHUB_REF || 'master', inputs: { job_id: job.id } }),
       });
-      result = res.status === 204 ? { ok: true, at: now, message: 'Started on GitHub.' }
+      result = res.ok ? { ok: true, at: now, message: 'Started on GitHub.' }
         : { ok: false, at: now, message: `GitHub refused to start it (${res.status}).` };
     } catch {
       result = { ok: false, at: now, message: 'GitHub could not be reached.' };
@@ -75,6 +90,10 @@ export async function dispatchJob(env, job, { fetchImpl = (...a) => fetch(...a),
   job.dispatch = result;
   job.attempts = (job.attempts ?? 0) + (result.ok ? 1 : 0);
   job.state = result.ok ? 'running' : 'waiting';
+  if (result.ok) { // a fresh run: the last run's failure no longer stands
+    job.steps = (job.steps ?? []).filter((s) => s.status !== 'failed' && s.status !== 'running');
+    delete job.failedAt;
+  }
   job.updatedAt = now;
   await saveJob(env.CONSOLE_KV, job);
   return result;
@@ -124,7 +143,7 @@ function cleanData(data) {
 export function publicJob(job) {
   if (!job) return null;
   const { id, kind, schoolId, targets, mode, state, steps, createdAt, updatedAt, dispatch, failedAt, attempts } = job;
-  return { id, kind, schoolId, targets, mode, state, steps, createdAt, updatedAt, dispatch, failedAt: failedAt ?? null, attempts };
+  return { id, kind, schoolId, targets, mode, state, steps, createdAt, updatedAt, dispatch, failedAt: failedAt ?? null, attempts, retryable: isRetryable(job) };
 }
 
 /** The latest job of a kind for a school (the page's progress, Retry). */

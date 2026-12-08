@@ -1,0 +1,101 @@
+name: Provision a school
+
+# 016Fixes / 11. Makes a new school: its Google project (Firebase, Firestore,
+# sign-in, storage, rules, a budget alert) and its Worker, running the same
+# commit the pilot runs. Started by the owner console.
+#
+# The repository is public: no school name, email or password passes through
+# here. The only input is the console's job id; the job is read from the
+# console, and each step reported back, with signed calls (PROVISION_SECRET).
+# Secrets live in the environment "provisioning" (master only), and each step
+# sees only the ones it needs. Actions are pinned to commits.
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: The console's job id
+        required: true
+        type: string
+      dry_run:
+        description: List the steps, touch nothing
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One school operation at a time, across the three workflows.
+concurrency:
+  group: schools
+  cancel-in-progress: false
+
+env:
+  CI: 'true'
+
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: provisioning
+    env:
+      JOB_ID: ${{ inputs.job_id }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - name: Check the job id
+        run: '[[ "$JOB_ID" =~ ^[a-z0-9-]{8,40}$ ]] || { echo "not a job id"; exit 1; }'
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Keep this branch's provisioning scripts
+        run: cp -r scripts/provision "$RUNNER_TEMP/ops"
+
+      - name: The commit the pilot serves
+        id: pilot
+        run: node "$RUNNER_TEMP/ops/pilotCommit.cli.mjs" >> "$GITHUB_OUTPUT"
+
+      - name: Check out that commit
+        env:
+          COMMIT: ${{ steps.pilot.outputs.commit }}
+        run: |
+          git checkout --quiet --detach "$COMMIT"
+          git merge-base --is-ancestor HEAD origin/master
+          echo "WORKERS_CI_COMMIT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Install (no package scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install the Firebase CLI (no package scripts)
+        run: npm install -g firebase-tools@15.4.0 --ignore-scripts --no-audit --no-fund
+
+      - name: Build, as the pilot is built
+        env:
+          BUILD_ENV: ${{ secrets.BUILD_ENV }}
+        run: node "$RUNNER_TEMP/ops/build.mjs"
+
+      - name: Provision a school
+        id: run
+        env:
+          CONSOLE_URL: ${{ vars.CONSOLE_URL }}
+          PROVISION_SECRET: ${{ secrets.PROVISION_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BILLING_ACCOUNT: ${{ secrets.BILLING_ACCOUNT }}
+          SCHOOL_SHARED_ENV: ${{ secrets.SCHOOL_SHARED_ENV }}
+        run: node "$RUNNER_TEMP/ops/provision.mjs"
+
+      - name: Tell the console it stopped early
+        if: (failure() || cancelled()) && steps.run.conclusion == 'skipped'
+        env:
+          CONSOLE_URL: ${{ vars.CONSOLE_URL }}
+          PROVISION_SECRET: ${{ secrets.PROVISION_SECRET }}
+        run: node "$RUNNER_TEMP/ops/reportFailure.mjs"

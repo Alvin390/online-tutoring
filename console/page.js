@@ -5,6 +5,8 @@
  * (Content-Security-Policy, console/worker.js).
  */
 
+import { schoolsStyle, newSchoolMarkup, jobsMarkup, schoolsScript } from './pageSchools.js';
+
 export function pageHtml(nonce) {
   return `<!doctype html>
 <html lang="en">
@@ -41,8 +43,7 @@ export function pageHtml(nonce) {
   .edit textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; min-height: 60px; }
   .sub { display: block; font-size: 12px; color: var(--muted); }
   button.danger { background: var(--bad); border-color: var(--bad); }
-  .card.warnbox { border-color: var(--bad); }
-</style>
+  .card.warnbox { border-color: var(--bad); }${schoolsStyle}</style>
 </head>
 <body>
 <main>
@@ -79,8 +80,11 @@ export function pageHtml(nonce) {
       <p class="muted">Plans and payments are changed in each school's own superadmin (the link on each row).</p>
     </div>
 
+${newSchoolMarkup}
+
     <div class="card">
       <h2>Schools</h2>
+      <p class="muted">To list a school that was made by hand:</p>
       <form id="add-form" class="row">
         <input id="add-name" placeholder="School name" required maxlength="60">
         <input id="add-url" placeholder="https://school.example" required>
@@ -145,6 +149,8 @@ export function pageHtml(nonce) {
       </form>
     </div>
 
+${jobsMarkup}
+
     <div class="card" id="relay-card">
       <h2>Payments relay</h2>
       <p class="muted">Paystack's events, passed on to every school (the last 200). Each school keeps only its own.</p>
@@ -181,6 +187,7 @@ export function pageHtml(nonce) {
       li.textContent = s.name + ' \\u2014 ' + s.url + (s.secretRef ? ' (' + s.secretRef + ')' : '') + (s.hasSecret ? ' (own secret)' : '') + ' ';
       const ed = document.createElement('button'); ed.className = 'link'; ed.textContent = 'Edit';
       ed.onclick = () => openEdit(s);
+      schoolButtons(li, s);
       li.appendChild(ed); li.appendChild(document.createTextNode(' '));
       const lg = document.createElement('button'); lg.className = 'link'; lg.textContent = 'Logins';
       lg.onclick = () => openLogins(s);
@@ -258,7 +265,8 @@ export function pageHtml(nonce) {
     $('d-pass').value = ''; deleteReady();
     const j = await res.json().catch(() => ({}));
     $('delete-note').className = res.ok ? 'ok' : 'bad';
-    $('delete-note').textContent = (j.error && j.error.message) || (res.ok ? 'Done.' : 'That did not work.');
+    $('delete-note').textContent = (j.error && j.error.message) || (res.ok ? 'Deleting. ' + (j.message || '') : 'That did not work.');
+    if (res.ok && j.job) { $('delete-form').hidden = true; watch(j.job, target.name); await refreshAll(); }
   };
 
   let loginsFor = null;
@@ -308,7 +316,7 @@ export function pageHtml(nonce) {
         const td = cell(tr, "Can't reach this school (" + (r.error || 'no answer') + ')', 'bad'); td.colSpan = 8;
       } else {
         cell(tr, r.plan); cell(tr, r.status, r.statusClass); cell(tr, r.daysLeft, r.daysClass); cell(tr, r.lastPayment);
-        cell(tr, r.usage, r.usageClass); cell(tr, r.sms, r.smsClass); cell(tr, r.modes, r.modesClass); cell(tr, r.version);
+        cell(tr, r.usage, r.usageClass); cell(tr, r.sms, r.smsClass); cell(tr, r.modes, r.modesClass); cell(tr, r.version + (r.behind ? ' (not the pilot’s)' : ''), r.behind ? 'warn' : '');
       }
       const td = document.createElement('td'); const a = document.createElement('a');
       a.href = r.superadminUrl; a.textContent = 'Superadmin'; a.target = '_blank'; a.rel = 'noopener noreferrer';
@@ -352,7 +360,8 @@ export function pageHtml(nonce) {
     if (!entries.length) { const tr = document.createElement('tr'); cell(tr, 'Nothing relayed yet.').colSpan = 6; body.appendChild(tr); }
   }
 
-  async function refreshAll() { if (await loadRegistry()) { show(true); await Promise.all([loadTable(), loadDigest(), loadRelay()]); } }
+${schoolsScript}
+  async function refreshAll() { if (await loadRegistry()) { show(true); await Promise.all([loadTable(), loadDigest(), loadRelay(), loadJobs()]); } }
 
   $('signin-form').onsubmit = async (e) => {
     e.preventDefault(); $('signin-error').textContent = '';
