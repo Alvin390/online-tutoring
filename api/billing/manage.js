@@ -57,6 +57,10 @@ async function renewFromCard(sub, authorization = sub.paystackAuthorizationCode)
   };
 }
 
+/** Paystack's words for a subscription it will not charge again, and for one it will. */
+const STOPPED = new Set(['non-renewing', 'cancelled', 'complete', 'completed']);
+const CHARGING = new Set(['active', 'attention']);
+
 const RENEW_BY_HAND = 'Your plan stays as it is, but please renew manually at the end of this period.';
 
 export default createHandler({
@@ -131,12 +135,17 @@ export default createHandler({
         const waiting = sub.scheduledTierChange?.newSubscriptionCode ? sub.scheduledTierChange : null;
         const code = waiting ? waiting.newSubscriptionCode : sub.paystackSubscriptionCode;
         const emailToken = waiting ? waiting.newEmailToken : sub.paystackEmailToken;
-        if (code && emailToken) {
+        let turnedOff = false;
+        if (code && (emailToken || waiting)) {
           try {
             await disableSubscription({ code, token: emailToken });
+            turnedOff = true;
           } catch (err) {
-            // Local cancellation still stands; the cron reconciles. Better to
-            // honour the teacher's intent than to fail on a provider hiccup.
+            // The waiting one's code goes with the schedule below, so it could
+            // never be turned off later: be sure that it is off.
+            if (waiting && !STOPPED.has((await fetchSubscription(code))?.status)) throw err;
+            // Local cancellation still stands. Better to honour the teacher's
+            // intent than to fail on a provider hiccup.
             log.error('Paystack disable failed; cancelling locally', err);
           }
         }
@@ -145,6 +154,8 @@ export default createHandler({
           cancelAtPeriodEnd: true,
           status: STATUS.CANCELLED,
           ...(waiting ? { scheduledTierChange: null } : {}),
+          // Paystack will report it; that must not cancel a plan kept meanwhile.
+          ...(turnedOff ? { disabledByApp: FieldValue.arrayUnion(code) } : {}),
           updatedAt: FieldValue.serverTimestamp(),
         };
         await ref.set(patch, { merge: true });
@@ -158,7 +169,7 @@ export default createHandler({
             actorRole: user.role,
             target: 'subscription/current',
             before,
-            after: patch,
+            after: { status: STATUS.CANCELLED, cancelAtPeriodEnd: true },
             context: { requestId: log.requestId },
           },
           log
@@ -185,15 +196,11 @@ export default createHandler({
         // the cancel never reached it, the subscription is still on, and a second
         // one would charge twice.
         const byCard = sub.renewalMode === 'auto' && Boolean(sub.paystackSubscriptionCode) && sub.grantedBySuperadmin !== true;
-        let held = null;
-        if (byCard) {
-          try {
-            held = await fetchSubscription(sub.paystackSubscriptionCode);
-          } catch (err) {
-            if (!(err?.status < 500)) throw err; // 4xx: Paystack doesn't know it, so it is off
-          }
+        const held = byCard ? await fetchSubscription(sub.paystackSubscriptionCode) : null;
+        if (byCard && !STOPPED.has(held?.status) && !CHARGING.has(held?.status)) {
+          throw new ApiError(502, 'paystack_unclear', 'Could not check with Paystack. Please try again in a moment.');
         }
-        const restart = byCard && !['active', 'attention'].includes(held?.status);
+        const restart = byCard && STOPPED.has(held.status);
 
         // Kept first, as a plan paid by hand, so a second press starts nothing
         // and a card that can't be set up again gets the usual reminders.

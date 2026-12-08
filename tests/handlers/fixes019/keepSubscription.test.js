@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { createHmac } from 'node:crypto';
 import {
   pinEnv, installFetchGuard, call, userWithClaims, teacherClaims, getTestDb, clearFirestore, setFlags, externalCalls, fakes, resetFakes,
 } from '../_worker.js';
@@ -101,11 +102,23 @@ describe('Keep my subscription', () => {
     expect((await db.doc('subscription/public').get()).data()).toMatchObject({ renews: false, countdownFrom: END - 48 * 3_600_000 });
   });
 
-  it('Paystack not answering: nothing changes, and it can be pressed again', async () => {
+  it.each([[500], [429], [404]])('Paystack not telling us whether the old one is off (%i): nothing changes, nothing is started', async (status) => {
     await seed(CANCELLED);
-    fakes.paystack.fail = { '/subscription/SUB_old': 500 };
-    expect((await manage('resume')).status).toBe(502);
+    fakes.paystack.fail = { '/subscription/SUB_old': status };
+    expect((await manage('resume')).status).toBeGreaterThanOrEqual(400);
+    expect(posts('/subscription')).toHaveLength(0);
     expect(await sub()).toMatchObject({ ...CANCELLED, renewalMode: 'auto' });
+  });
+
+  it('Paystack news of the cancel, arriving after the plan was kept, does not cancel it again', async () => {
+    await seed();
+    await manage('cancel');
+    // Kept, but the new subscription's code is not saved yet.
+    await db.doc('subscription/current').set({ status: 'active', cancelAtPeriodEnd: false }, { merge: true });
+    const raw = JSON.stringify({ id: 190_500, event: 'subscription.not_renew', data: { domain: 'test', subscription_code: 'SUB_old', customer: { customer_code: 'CUS_owner' } } });
+    const sig = createHmac('sha512', process.env.PAYSTACK_SECRET_KEY_TEST).update(raw).digest('hex');
+    await call('/api/billing/webhook', { body: raw, headers: { 'x-paystack-signature': sig } });
+    expect(await sub()).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
   });
 
   it('an M-Pesa school: no Paystack at all', async () => {
@@ -125,6 +138,24 @@ describe('Keep my subscription', () => {
 });
 
 describe('cancelling with a downgrade waiting', () => {
+  const WAITING = { tier: 'bronze', newSubscriptionCode: 'SUB_next', newEmailToken: 'tok_next', previousSubscriptionCode: 'SUB_old', previousEmailToken: 'tok_old' };
+
+  it('if Paystack does not turn it off, the school is not told it is cancelled: it would still be charged', async () => {
+    await seed({ scheduledTierChange: WAITING });
+    fakes.paystack.subscriptions.SUB_next = { status: 'active' };
+    fakes.paystack.fail = { '/subscription/disable': 400 };
+    expect((await manage('cancel')).status).toBeGreaterThanOrEqual(400);
+    expect(await sub()).toMatchObject({ status: 'active', scheduledTierChange: WAITING });
+  });
+
+  it('if it was already off, the cancel goes through', async () => {
+    await seed({ scheduledTierChange: WAITING });
+    fakes.paystack.subscriptions.SUB_next = { status: 'non-renewing' };
+    fakes.paystack.fail = { '/subscription/disable': 400 };
+    expect((await manage('cancel')).status).toBe(200);
+    expect(await sub()).toMatchObject({ ...CANCELLED, scheduledTierChange: null });
+  });
+
   it('turns off the subscription that would have been charged, then can be kept', async () => {
     await seed({ scheduledTierChange: { tier: 'bronze', newSubscriptionCode: 'SUB_next', newEmailToken: 'tok_next', previousSubscriptionCode: 'SUB_old', previousEmailToken: 'tok_old' } });
     await manage('cancel');
