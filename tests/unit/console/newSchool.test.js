@@ -283,6 +283,19 @@ describe('fleet release and rollback', () => {
   });
 });
 
+describe('fleet, one at a time', () => {
+  it('a second roll back while one runs is refused (it would put the school forward again)', async () => {
+    env.GITHUB_DISPATCH_TOKEN = 'github_pat_test';
+    await addRaw(env.CONSOLE_KV, { name: 'A', url: 'https://a-school.acct.workers.dev', slug: 'a-school', workerName: 'a-school', firebaseProjectId: 'ot-a-school-ab12' }, env);
+    const [a] = await readRegistry(env.CONSOLE_KV);
+    const first = await (await post('/api/fleet', { action: 'rollback', id: a.id })).json();
+    expect((await post('/api/fleet', { action: 'rollback', id: a.id })).status).toBe(409);
+    expect((await post('/api/fleet', { action: 'release' })).status).toBe(409);
+    await ops('POST', '/api/ops/report', { id: first.job.id, step: 'done', status: 'ok' });
+    expect((await post('/api/fleet', { action: 'release' })).status).toBe(202);
+  });
+});
+
 describe('delete, end to end on the console', () => {
   it('the workflow reads the job, reports done, and the console forgets the school (one audit line kept; slug held)', async () => {
     await addRaw(env.CONSOLE_KV, { name: 'Gone School', url: 'https://gone-school.acct.workers.dev', slug: 'gone-school', workerName: 'gone-school', firebaseProjectId: 'ot-gone-school-ab12', secret: 'f'.repeat(64) }, env);
@@ -304,6 +317,22 @@ describe('delete, end to end on the console', () => {
     expect(audit[0].outcome).toMatch(/^deleted Gone School on \d{4}-\d{2}-\d{2}$/);
     expect(JSON.stringify([...env.CONSOLE_KV.m.values()])).not.toContain('f'.repeat(64));
     expect((await post('/api/schools/new', newBody({ slug: 'gone-school' }))).status).toBe(409);
+  });
+
+  it('asked twice: one delete job, one run; a failed one is started again, not doubled', async () => {
+    env.GITHUB_DISPATCH_TOKEN = 'github_pat_test';
+    await addRaw(env.CONSOLE_KV, { name: 'Gone School', url: 'https://gone-school.acct.workers.dev', slug: 'gone-school', workerName: 'gone-school', firebaseProjectId: 'ot-gone-school-ab12' }, env);
+    const [s] = await readRegistry(env.CONSOLE_KV);
+    const ask = async () => (await post('/api/delete', { id: s.id, slug: 'gone-school', password: PASSWORD })).json();
+    const runs = () => calls.filter((c) => c.url.includes('delete-school.yml')).length;
+    const first = await ask(); const second = await ask();
+    expect(second.job.id).toBe(first.job.id);
+    expect(second.message).toMatch(/already/);
+    expect(runs()).toBe(1);
+    await ops('POST', '/api/ops/report', { id: first.job.id, step: 'worker', status: 'failed' });
+    expect((await ask()).job.id).toBe(first.job.id);
+    expect(runs()).toBe(2);
+    expect((await (await go('/api/jobs')).json()).jobs).toHaveLength(1);
   });
 
   it('a failed delete leaves the school listed (Deleting) for a retry', async () => {

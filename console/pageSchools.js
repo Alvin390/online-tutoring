@@ -217,6 +217,7 @@ export const schoolsScript = `
   $('progress-close').onclick = () => { $('progress').hidden = true; };
   $('progress-retry').onclick = async () => {
     if (!watching) return;
+    $('progress-retry').hidden = true;
     const r = await reply(await post('/api/jobs/retry', { id: watching.id }));
     if (r.j.job) drawJob(r.j.job); else $('progress-state').textContent = why(r);
   };
@@ -269,7 +270,13 @@ export const schoolsScript = `
     add('Delete…', 'plain risky', () => openDelete(s), 'Deletes the school and all its data');
     return li;
   }
+  let starting = false; // a double click sends one request
   async function startFleet(body, school) {
+    if (starting) return;
+    starting = true; $('fleet-go').disabled = true;
+    try { await sendFleet(body, school); } finally { starting = false; $('fleet-go').disabled = false; }
+  }
+  async function sendFleet(body, school) {
     const r = await reply(await post('/api/fleet', body));
     $('jobs-note').className = r.j.job ? '' : 'bad';
     $('jobs-note').textContent = r.j.job ? r.j.message : why(r);

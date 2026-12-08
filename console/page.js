@@ -251,6 +251,7 @@ ${jobsMarkup}
   $('delete-cancel').onclick = () => { $('delete-form').hidden = true; $('d-pass').value = ''; };
   $('delete-form').onsubmit = async (e) => {
     e.preventDefault(); if ($('d-go').disabled) return;
+    $('d-go').disabled = true; // a double click sends one request
     const res = await post('/api/delete', { id: target.id, slug: $('d-slug').value, password: $('d-pass').value, pilotConfirmed: $('d-pilot').checked });
     $('d-pass').value = ''; deleteReady();
     const j = await res.json().catch(() => ({}));

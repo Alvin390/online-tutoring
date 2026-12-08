@@ -52,6 +52,17 @@ describe('the list of schools', () => {
     await press('Hill School', 'Suspend'); expect(open()).toEqual(['suspend-form']);
   });
 
+  it('a double click sends one request (roll back, delete)', async () => {
+    const roll = [...row('Hill School').querySelectorAll('button')].find((b) => b.textContent === 'Roll back');
+    roll.click(); roll.click(); await new Promise((r) => setTimeout(r, 20));
+    expect(posts.filter(([p]) => p === '/api/fleet')).toHaveLength(1);
+    await press('Hill School', 'Delete…');
+    for (const [id, v] of [['d-slug', 'hill'], ['d-pass', 'pw']]) { document.getElementById(id).value = v; document.getElementById(id).dispatchEvent(new Event('input')); }
+    for (let i = 0; i < 2; i += 1) document.getElementById('delete-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(posts.filter(([p]) => p === '/api/delete')).toHaveLength(1);
+  });
+
   it('"Remove from list" and "Roll back" ask first', async () => {
     answer = false;
     await press('Hill School', 'Remove from list'); await press('Hill School', 'Roll back'); expect(posts).toEqual([]);
