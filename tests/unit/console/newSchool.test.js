@@ -212,6 +212,15 @@ describe('the workflow\'s signed calls', () => {
     expect((await post('/api/jobs/retry', { id: job.id })).status).toBe(409);
   });
 
+  it('a run that fails, then finishes (re-run on GitHub): the school waits for its setup again', async () => {
+    const { job } = await made();
+    await ops('POST', '/api/ops/report', { id: job.id, step: 'health', status: 'failed' });
+    await ops('POST', '/api/ops/report', { id: job.id, step: 'health', status: 'ok' });
+    await ops('POST', '/api/ops/report', { id: job.id, step: 'done', status: 'ok' });
+    expect((await readRegistry(env.CONSOLE_KV))[0].status).toBe('provisioning');
+    expect((await post('/api/schools/setup', { id: (await readRegistry(env.CONSOLE_KV))[0].id, state: { kind: 'gift', tier: 'gold' }, logins: logins() })).status).toBe(200);
+  });
+
   it('a bad report is refused', async () => {
     const { job } = await made();
     expect((await ops('POST', '/api/ops/report', { id: job.id, step: 'x', status: 'maybe' })).status).toBe(400);

@@ -6,7 +6,9 @@ import { execFileSync } from 'node:child_process';
  * wrangler's own login. Output is parsed, never echoed (secret names only).
  */
 export function wranglerRunner({ cwd = process.cwd(), env = process.env } = {}) {
-  return (args, { input } = {}) => execFileSync('npx', ['wrangler', ...args], {
+  // On Windows the command goes through a shell, which would split an argument at its spaces.
+  const quote = (a) => (process.platform === 'win32' && a.includes(' ') ? `"${a}"` : a);
+  return (args, { input } = {}) => execFileSync('npx', ['wrangler', ...args.map(quote)], {
     cwd, env: { ...env, CI: 'true' }, encoding: 'utf8', shell: process.platform === 'win32', input: input ?? '', stdio: ['pipe', 'pipe', 'pipe'],
     maxBuffer: 32 * 1024 * 1024, timeout: 5 * 60_000, killSignal: 'SIGKILL',
   });
@@ -26,9 +28,13 @@ export function cloudflare(run) {
         throw err;
       }
     },
-    /** Upload + deploy the build in ./dist with the given config; secrets in the same version. Returns the version id. */
-    deploy(configPath, secretsFile) {
-      const out = run(['deploy', '--config', configPath, ...(secretsFile ? ['--secrets-file', secretsFile] : [])]);
+    /**
+     * Upload + deploy the build in ./dist with the given config; secrets in the
+     * same version, tagged with its commit (the console compares it with the
+     * pilot's). Returns the version id.
+     */
+    deploy(configPath, secretsFile, commit = (process.env.WORKERS_CI_COMMIT_SHA ?? '').slice(0, 7)) {
+      const out = run(['deploy', '--config', configPath, ...(/^[0-9a-f]{7}$/.test(commit) ? ['--tag', commit] : []), ...(secretsFile ? ['--secrets-file', secretsFile] : [])]);
       return /Current Version ID:\s*([0-9a-f-]{36})/.exec(out)?.[1] ?? null;
     },
     /** The version ids of the active deployment, newest deployment first. */

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { pageHtml } from '../../../console/page.js';
-import { buildOf, markBehind } from '../../../console/lib/builds.js';
+import { pilotsCommit, markBehind } from '../../../console/lib/builds.js';
 
 /**
  * 016Fixes / 12, 13 — "New school" in the page: the form, live progress, the
@@ -130,13 +130,17 @@ describe('releases', () => {
   });
 });
 
-describe('the build a school serves', () => {
-  it("is its entry file; compared with the pilot's; unknown is never marked", async () => {
-    const page = async () => new Response('<script src="/assets/index-Ab_9-x.js"></script>');
-    expect(await buildOf(PILOT, { fetchImpl: page })).toBe('index-Ab_9-x');
-    expect(await buildOf(NEW, { fetchImpl: page })).toBeNull();
-    expect(await buildOf(PILOT, { fetchImpl: async () => { throw new Error('down'); } })).toBeNull();
+describe('the version a school runs', () => {
+  it("is its commit tag; compared with the pilot's commit; unknown is never marked", () => {
     const list = [PILOT, NEW, NEW, NEW];
-    expect(markBehind([{}, {}, {}, {}], list, ['a', 'a', 'b', null]).map((r) => r.behind)).toEqual([false, false, true, false]);
+    const rows = [{ version: '1234567' }, { version: 'abcdef1' }, { version: '7654321' }, { version: '—' }];
+    expect(markBehind(rows, list, 'abcdef1').map((r) => r.behind)).toEqual([false, false, true, false]);
+    expect(markBehind(rows, list, null).some((r) => r.behind)).toBe(false);
+    // An 8-character id is Cloudflare's own (no tag): unknown.
+    expect(markBehind([{}, { version: '12345678' }], list, 'abcdef1')[1].behind).toBe(false);
+  });
+  it('the pilot not answering never breaks the table', async () => {
+    vi.useRealTimers();
+    expect(await pilotsCommit({ fetchImpl: async () => { throw new Error('down'); } })).toBeNull();
   });
 });

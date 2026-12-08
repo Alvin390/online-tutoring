@@ -101,12 +101,12 @@ export function provisionSteps() {
       name: 'billing',
       describe: 'link it to the owner\'s billing account (Blaze)',
       async done(ctx) {
-        return (await ctx.google.g('GET', `https://cloudbilling.googleapis.com/v1/projects/${id(ctx)}/billingInfo`, undefined, { quota: id(ctx) }))?.billingEnabled === true;
+        return (await ctx.google.g('GET', `https://cloudbilling.googleapis.com/v1/projects/${id(ctx)}/billingInfo`))?.billingEnabled === true;
       },
       async run(ctx) {
         if (!/^billingAccounts\/[A-Z0-9-]+$/.test(ctx.billingAccount ?? '')) throw new Error('no billing account configured (BILLING_ACCOUNT)');
         try {
-          await ctx.google.g('PUT', `https://cloudbilling.googleapis.com/v1/projects/${id(ctx)}/billingInfo`, { billingAccountName: ctx.billingAccount }, { quota: id(ctx) });
+          await ctx.google.g('PUT', `https://cloudbilling.googleapis.com/v1/projects/${id(ctx)}/billingInfo`, { billingAccountName: ctx.billingAccount });
         } catch (err) {
           if (/quota/i.test(err.message)) throw new Error('the billing account is at Google\'s project-link quota; raise it at https://support.google.com/code/contact/billing_quota_increase');
           throw err;
@@ -230,17 +230,27 @@ export function provisionSteps() {
         const f = ctx.fetchImpl ?? ((...a) => fetch(...a));
         const sleep = ctx.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
         const base = ctx.job.url;
-        let ok = false;
-        for (let i = 0; i < (ctx.healthTries ?? 40) && !ok; i += 1) {
-          try { ok = (await f(`${base}/api/health`)).status === 200; } catch { ok = false; }
-          if (!ok) await sleep(5000);
+        // Everything is tried again together: while a new address spreads
+        // through Cloudflare, one call can land on the school and the next on
+        // Cloudflare's placeholder page.
+        const problem = async () => {
+          try {
+            const health = await f(`${base}/api/health`);
+            if (health.status !== 200) return `the school's address answered ${health.status}`;
+            const boot = await f(`${base}/api/public/bootstrap`).then((r) => r.json()).catch(() => null);
+            if (!boot) return 'the new address is not answering steadily yet';
+            if (boot.firebase?.projectId !== id(ctx)) return 'the school does not serve its own sign-in settings';
+            const path = '/api/platform/status';
+            const res = await f(`${base}${path}`, { headers: signRequest(ctx.job.consoleSecret, { method: 'GET', host: host(ctx), path }) });
+            return res.status === 200 ? null : `a signed status read answered ${res.status}`;
+          } catch { return 'the new address did not answer'; }
+        };
+        let why = 'not tried';
+        for (let i = 0; i < (ctx.healthTries ?? 40) && why; i += 1) {
+          if (i) await sleep(5000);
+          why = await problem();
         }
-        if (!ok) throw new Error('the school\'s address did not answer within 3 minutes');
-        const boot = await (await f(`${base}/api/public/bootstrap`)).json();
-        if (boot?.firebase?.projectId !== id(ctx)) throw new Error('the school does not serve its own sign-in settings');
-        const path = '/api/platform/status';
-        const res = await f(`${base}${path}`, { headers: signRequest(ctx.job.consoleSecret, { method: 'GET', host: host(ctx), path }) });
-        if (res.status !== 200) throw new Error(`a signed status read answered ${res.status}`);
+        if (why) throw new Error(`${why} (after 3 minutes)`);
         return { healthy: true };
       },
     },

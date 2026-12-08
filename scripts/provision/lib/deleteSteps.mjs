@@ -74,11 +74,11 @@ export function deleteSteps() {
       describe: 'unlink it from the billing account',
       async done(ctx) {
         if (pending(ctx.project)) return true;
-        const info = await ctx.google.g('GET', `${BILLING}/projects/${ctx.job.projectId}/billingInfo`, undefined, { quota: ctx.job.projectId });
+        const info = await ctx.google.g('GET', `${BILLING}/projects/${ctx.job.projectId}/billingInfo`);
         return info?.billingEnabled !== true;
       },
       async run(ctx) {
-        await ctx.google.g('PUT', `${BILLING}/projects/${ctx.job.projectId}/billingInfo`, { billingAccountName: '' }, { quota: ctx.job.projectId });
+        await ctx.google.g('PUT', `${BILLING}/projects/${ctx.job.projectId}/billingInfo`, { billingAccountName: '' });
       },
     },
     {

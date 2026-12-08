@@ -10,6 +10,7 @@ export class StepFailed extends Error {
 /** Plain words for a report: no tokens, keys or long blobs. */
 export function safeDetail(err) {
   return String(err?.message ?? err ?? '')
+    .replaceAll(String.fromCharCode(27), '').replace(/\[[0-9;]{1,8}m/g, '') // terminal colours
     .replace(/(ya29\.|1\/\/|sk_(live|test)_|eyJ)[A-Za-z0-9._\-/+=]+/g, '***')
     .replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '***')
     // Long hex (console secrets, keys) and long base64 (encryption keys).

@@ -6,6 +6,7 @@ import { signRequest } from '../../../scripts/provision/lib/sign.mjs';
 import { runSteps, StepFailed, safeDetail } from '../../../scripts/provision/lib/steps.mjs';
 import { schoolWranglerConfig, stripJsonComments } from '../../../scripts/provision/lib/schoolConfig.mjs';
 import { pilotCommit } from '../../../scripts/provision/lib/pilotCommit.mjs';
+import { googleClient } from '../../../scripts/provision/lib/google.mjs';
 import { consoleApi } from '../../../scripts/provision/lib/consoleApi.mjs';
 import { ownSecrets, sharedSecrets, OWN_NAMES, SHARED_NAMES, provisionSteps } from '../../../scripts/provision/lib/provisionSteps.mjs';
 
@@ -169,5 +170,36 @@ describe('the school\'s secrets', () => {
   });
   it('the provisioning order', () => {
     expect(provisionSteps().map((s) => s.name)).toEqual(['project', 'firebase', 'billing', 'apis', 'firestore', 'auth', 'webapp', 'storage', 'rules', 'budget', 'worker', 'health']);
+  });
+});
+
+describe('the Google client', () => {
+  const spreading = { error: { status: 'PERMISSION_DENIED', message: 'Caller does not have required permission to use project ot-x.' } };
+  const client = (answers) => { const sleep = vi.fn(async () => {}); const fetchImpl = vi.fn(async () => { const [s, b] = answers.length > 1 ? answers.shift() : answers[0]; return new Response(JSON.stringify(b), { status: s }); }); return { ...googleClient('t', { fetchImpl, sleep }), sleep, fetchImpl }; };
+  it('waits while a new project spreads through Google, also where 403 is an accepted answer', async () => {
+    const c = client([[403, spreading], [403, spreading], [200, { fine: true }]]);
+    expect(await c.g('GET', 'https://x.googleapis.com/a', undefined, { quota: 'ot-x', ok: [200, 403] })).toEqual({ fine: true });
+    expect(c.sleep).toHaveBeenCalledTimes(2);
+  });
+  it('gives up after a few minutes, and never waits on a plain refusal', async () => {
+    const c = client([[403, spreading]]);
+    await expect(c.g('GET', 'https://x.googleapis.com/a', undefined, { quota: 'ot-x' })).rejects.toThrow(/403/);
+    expect(c.fetchImpl).toHaveBeenCalledTimes(19);
+    const d = client([[403, { error: { message: 'The caller does not have permission' } }]]);
+    await expect(d.g('GET', 'https://x.googleapis.com/a', undefined, { quota: 'ot-x' })).rejects.toThrow(/403/);
+    expect(d.fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the health step', () => {
+  const health = provisionSteps().find((x) => x.name === 'health');
+  const ctx = (answers) => ({ job: { url: 'https://s.example', projectId: 'ot-s', consoleSecret: 'x' }, sleep: async () => {}, healthTries: 5, fetchImpl: async (u) => answers(new URL(u).pathname) });
+  it("rides out Cloudflare's placeholder page while the new address spreads", async () => {
+    let n = 0;
+    const out = await health.run(ctx((p) => { n += 1; return n === 2 ? new Response('<!DOCTYPE html>') : new Response(JSON.stringify(p === '/api/public/bootstrap' ? { firebase: { projectId: 'ot-s' } } : {})); }));
+    expect(out).toEqual({ healthy: true });
+  });
+  it('a school serving another project never passes', async () => {
+    await expect(health.run(ctx(() => new Response(JSON.stringify({ firebase: { projectId: 'other' } }))))).rejects.toThrow(/own sign-in settings/);
   });
 });

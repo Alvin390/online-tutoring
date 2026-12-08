@@ -20,9 +20,16 @@ export class GoogleError extends Error {
   constructor(message, status, body) { super(message); this.status = status; this.body = body; }
 }
 
+/**
+ * A new project's permissions and services take up to a few minutes to spread
+ * through Google; until then a call that names it as the quota project is
+ * refused in these words. (Found by the first real run, 2026-12-08.)
+ */
+const SPREADING = /required permission to use project|has not been used in project|it is disabled/i;
+
 /** A small client: g(method, url, body, { quota, ok }) and poll(base, operation). */
 export function googleClient(token, { fetchImpl = (...a) => fetch(...a), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  async function g(method, url, body, { quota = null, ok = [200] } = {}) {
+  async function g(method, url, body, { quota = null, ok = [200], waits = 18 } = {}) {
     const res = await fetchImpl(url, {
       method,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(quota ? { 'x-goog-user-project': quota } : {}) },
@@ -30,6 +37,10 @@ export function googleClient(token, { fetchImpl = (...a) => fetch(...a), sleep =
     });
     const text = await res.text();
     let json; try { json = JSON.parse(text); } catch { json = { raw: text.slice(0, 200) }; }
+    if (quota && res.status === 403 && waits > 0 && SPREADING.test(json?.error?.message ?? '')) {
+      await sleep(10_000);
+      return g(method, url, body, { quota, ok, waits: waits - 1 });
+    }
     if (!ok.includes(res.status)) {
       const where = url.replace(/^https:\/\/([^/]+)\/.*$/, '$1');
       throw new GoogleError(`${method} ${where} → ${res.status} ${json?.error?.status ?? ''} ${json?.error?.message ?? ''}`.trim(), res.status, json);

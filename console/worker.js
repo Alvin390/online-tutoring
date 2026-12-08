@@ -3,7 +3,7 @@ import { pageHtml } from './page.js';
 import { configured, passwordMatches, issueCookie, clearCookie, hasSession } from './lib/session.js';
 import { readRegistry, addSchool, editSchool, removeSchool, publicSchool, setStatus, isPilot, RegistryError } from './lib/registry.js';
 import { schoolsTable } from './lib/table.js';
-import { buildOf, markBehind } from './lib/builds.js';
+import { pilotsCommit, markBehind } from './lib/builds.js';
 import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
 import { signedPost } from './lib/schoolCall.js';
 import { readAudit, writeAudit } from './lib/consoleAudit.js';
@@ -112,8 +112,8 @@ async function schools(request, env) {
   if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
   const checkedAt = Date.now();
   const list = await readRegistry(env.CONSOLE_KV);
-  const [rows, builds] = await Promise.all([schoolsTable(list, env, { now: checkedAt }), Promise.all(list.map((s) => buildOf(s)))]);
-  return json(200, { rows: markBehind(rows, list, builds), checkedAt });
+  const [rows, commit] = await Promise.all([schoolsTable(list, env, { now: checkedAt }), list.length > 1 ? pilotsCommit() : null]);
+  return json(200, { rows: markBehind(rows, list, commit), checkedAt });
 }
 
 /** 38c: the daily digest's address (a console setting). */
@@ -391,6 +391,8 @@ async function opsReport(request, env) {
     const all = await readRegistry(env.CONSOLE_KV);
     const school = all.find((s) => s.id === job.schoolId);
     if (job.kind === 'provision' && body.status === 'failed' && school?.status === 'provisioning') await setStatus(env.CONSOLE_KV, school.id, 'failed');
+    // Up after all (a re-run started on GitHub, without Retry here): waiting for its setup again.
+    if (job.kind === 'provision' && body.step === 'done' && body.status === 'ok' && school?.status === 'failed') await setStatus(env.CONSOLE_KV, school.id, 'provisioning');
     if (job.kind === 'delete' && body.step === 'done' && body.status === 'ok' && school) await forgetSchool(env, school);
     return json(200, { ok: true, state: job.state });
   } catch (err) {
