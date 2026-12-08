@@ -36,7 +36,8 @@ const state = z.discriminatedUnion('kind', [
   }).strict(),
   z.object({ kind: z.literal('not_started'), tier: tierSchema }).strict(),
 ]);
-const schema = z.object({ owner: login, superadmin: login, developer: login, state }).strict()
+// Exported for the console's parity test (tests/unit/console/newSchool.test.js).
+export const setupBodySchema = z.object({ owner: login, superadmin: login, developer: login, state }).strict()
   .refine((b) => new Set([b.owner.email, b.superadmin.email, b.developer.email]).size === 3, { message: 'Use three different emails.' })
   .refine((b) => [b.owner, b.superadmin, b.developer].every((l) => l.password.toLowerCase() !== l.email), { message: 'A password cannot be the email.' });
 
@@ -50,7 +51,7 @@ export default createHandler({
     requireConsoleSignature(req, raw, log);
     let parsed;
     try { parsed = JSON.parse(Buffer.from(raw ?? []).toString('utf8') || '{}'); } catch { throw new ApiError(400, 'bad_json', 'That was not valid JSON.'); }
-    const result = schema.safeParse(parsed);
+    const result = setupBodySchema.safeParse(parsed);
     if (!result.success) {
       throw new ApiError(400, 'invalid_body', result.error.issues.map((i) => i.message).join(' '), { expose: true });
     }

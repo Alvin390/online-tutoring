@@ -7,8 +7,8 @@ import { setSecret } from '../../../console/lib/registry.js';
  * 016Fixes / 08 — suspend and reactivate from the console (signed calls; the
  * console status follows the school's answer), and the delete request's
  * checks: the slug typed exactly, the console password again (refused
- * SERVER-side), the pilot's extra tick. Deleting itself is Release C: a
- * confirmed request removes nothing (501). Each request is audited.
+ * SERVER-side), the pilot's extra tick; then (Release C) the school is
+ * suspended, marked Deleting, and a delete job starts. Each request is audited.
  */
 
 const BASE = 'https://console.example';
@@ -89,32 +89,43 @@ describe('suspend and reactivate', () => {
 });
 
 describe('the delete request', () => {
-  it('the slug typed exactly and the password, checked on the server; then 501 and nothing removed', async () => {
-    const id = await addSchool('Hill School', 'https://hill.example', { slug: 'hill' });
+  it('the slug typed exactly and the password, checked on the server; then suspended, Deleting, and a delete job', async () => {
+    const id = await addSchool('Hill School', 'https://hill.example', { slug: 'hill', workerName: 'hill', firebaseProjectId: 'ot-hill-ab12' });
     expect((await post('/api/delete', { id, slug: 'Hill', password: PASSWORD })).status).toBe(400);
     const wrong = await post('/api/delete', { id, slug: 'hill', password: 'not the password' });
     expect(wrong.status).toBe(401);
     expect((await wrong.json()).error.code).toBe('wrong_password');
-    const ok = await post('/api/delete', { id, slug: 'hill', password: PASSWORD });
-    expect(ok.status).toBe(501);
-    expect((await ok.json()).error.code).toBe('not_yet');
-    expect(await schools()).toHaveLength(1);
     expect(calls).toHaveLength(0);
+    const ok = await post('/api/delete', { id, slug: 'hill', password: PASSWORD });
+    expect(ok.status).toBe(202);
+    const out = await ok.json();
+    expect(out.job.kind).toBe('delete');
+    expect(out.job.state).toBe('waiting');
+    expect(out.message).toMatch(/GitHub is not connected/);
+    expect(calls.map((c) => [c.url, c.body?.action, c.signed])).toEqual([['https://hill.example/api/platform/admin', 'suspend', true]]);
+    const [s] = await schools();
+    expect(s.status).toBe('deleting');
     const entries = await auditOf();
-    expect(entries.map((e) => e.outcome)).toEqual(['confirmed (not available yet)', 'refused (password)']);
+    expect(entries.map((e) => e.outcome)).toEqual(['waiting (GitHub)', 'refused (password)']);
     expect(JSON.stringify(entries)).not.toContain(PASSWORD);
   });
 
-  it('no slug yet: refused until one is entered', async () => {
+  it('no slug yet: refused until one is entered; no Worker or project id: refused too', async () => {
     const id = await addSchool('Hill School', 'https://hill.example');
     expect((await post('/api/delete', { id, slug: '', password: PASSWORD })).status).toBe(409);
+    await post('/api/registry', { action: 'edit', id, slug: 'hill' });
+    const r = await post('/api/delete', { id, slug: 'hill', password: PASSWORD });
+    expect(r.status).toBe(409);
+    expect((await r.json()).error.code).toBe('no_ids');
+    expect(calls).toHaveLength(0);
   });
 
   it('the pilot needs the extra tick', async () => {
     const id = await addSchool('Pilot', 'https://online-tutoring.alvinkariuki07.workers.dev', { slug: 'pilot', workerName: 'online-tutoring' });
     expect((await schools())[0].pilot).toBe(true);
     expect((await post('/api/delete', { id, slug: 'pilot', password: PASSWORD })).status).toBe(400);
-    expect((await post('/api/delete', { id, slug: 'pilot', password: PASSWORD, pilotConfirmed: true })).status).toBe(501);
+    expect((await (await post('/api/delete', { id, slug: 'pilot', password: PASSWORD, pilotConfirmed: true })).json()).error.code).toBe('no_ids');
+    expect(calls).toHaveLength(0);
   });
 
   it('limited like the sign-in', async () => {

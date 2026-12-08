@@ -5,6 +5,8 @@
  * (Content-Security-Policy, console/worker.js).
  */
 
+import { schoolsStyle, newSchoolMarkup, jobsMarkup, schoolsScript } from './pageSchools.js';
+
 export function pageHtml(nonce) {
   return `<!doctype html>
 <html lang="en">
@@ -30,6 +32,7 @@ export function pageHtml(nonce) {
   .muted { color: var(--muted); font-size: 13px; }
   .bad { color: var(--bad); font-weight: 600; } .warn { color: var(--warn); font-weight: 600; } .ok { color: var(--ok); }
   .scroll { overflow-x: auto; }
+  .gap { margin-top: 8px; } .wide { width: 100%; box-sizing: border-box; }
   [hidden] { display: none !important; }
   .card h2 { font-size: 16px; margin-top: 0; }
   .between { justify-content: space-between; }
@@ -41,8 +44,7 @@ export function pageHtml(nonce) {
   .edit textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; min-height: 60px; }
   .sub { display: block; font-size: 12px; color: var(--muted); }
   button.danger { background: var(--bad); border-color: var(--bad); }
-  .card.warnbox { border-color: var(--bad); }
-</style>
+  .card.warnbox { border-color: var(--bad); }${schoolsStyle}</style>
 </head>
 <body>
 <main>
@@ -79,8 +81,11 @@ export function pageHtml(nonce) {
       <p class="muted">Plans and payments are changed in each school's own superadmin (the link on each row).</p>
     </div>
 
+${newSchoolMarkup}
+
     <div class="card">
       <h2>Schools</h2>
+      <p class="muted">To list a school that was made by hand:</p>
       <form id="add-form" class="row">
         <input id="add-name" placeholder="School name" required maxlength="60">
         <input id="add-url" placeholder="https://school.example" required>
@@ -93,8 +98,8 @@ export function pageHtml(nonce) {
         <h2 id="suspend-title">Suspend</h2>
         <p id="suspend-what"></p>
         <label class="muted" for="s-message">Message for the school's users (optional)</label>
-        <input id="s-message" maxlength="300" style="width:100%">
-        <div class="row" style="margin-top:8px"><button type="submit" id="s-go" class="danger">Suspend</button><button type="button" id="suspend-cancel" class="link">Cancel</button></div>
+        <input id="s-message" maxlength="300" class="wide">
+        <div class="row gap"><button type="submit" id="s-go" class="danger">Suspend</button><button type="button" id="suspend-cancel" class="link">Cancel</button></div>
         <p id="suspend-note" role="status"></p>
       </form>
       <form id="delete-form" class="card warnbox" hidden autocomplete="off">
@@ -110,7 +115,7 @@ export function pageHtml(nonce) {
           <label>Your console password<input id="d-pass" type="password" autocomplete="current-password"></label>
         </div>
         <label id="d-pilot-row" hidden><input type="checkbox" id="d-pilot"> This is the pilot school</label>
-        <div class="row" style="margin-top:8px"><button type="submit" id="d-go" class="danger" disabled>Delete permanently</button><button type="button" id="delete-cancel" class="link">Cancel</button></div>
+        <div class="row gap"><button type="submit" id="d-go" class="danger" disabled>Delete permanently</button><button type="button" id="delete-cancel" class="link">Cancel</button></div>
         <p id="delete-note" role="status"></p>
       </form>
       <form id="logins-form" class="card" hidden autocomplete="off">
@@ -144,6 +149,8 @@ export function pageHtml(nonce) {
         <p id="edit-error" class="bad" role="alert"></p>
       </form>
     </div>
+
+${jobsMarkup}
 
     <div class="card" id="relay-card">
       <h2>Payments relay</h2>
@@ -181,6 +188,7 @@ export function pageHtml(nonce) {
       li.textContent = s.name + ' \\u2014 ' + s.url + (s.secretRef ? ' (' + s.secretRef + ')' : '') + (s.hasSecret ? ' (own secret)' : '') + ' ';
       const ed = document.createElement('button'); ed.className = 'link'; ed.textContent = 'Edit';
       ed.onclick = () => openEdit(s);
+      schoolButtons(li, s);
       li.appendChild(ed); li.appendChild(document.createTextNode(' '));
       const lg = document.createElement('button'); lg.className = 'link'; lg.textContent = 'Logins';
       lg.onclick = () => openLogins(s);
@@ -258,7 +266,8 @@ export function pageHtml(nonce) {
     $('d-pass').value = ''; deleteReady();
     const j = await res.json().catch(() => ({}));
     $('delete-note').className = res.ok ? 'ok' : 'bad';
-    $('delete-note').textContent = (j.error && j.error.message) || (res.ok ? 'Done.' : 'That did not work.');
+    $('delete-note').textContent = (j.error && j.error.message) || (res.ok ? 'Deleting. ' + (j.message || '') : 'That did not work.');
+    if (res.ok && j.job) { $('delete-form').hidden = true; watch(j.job, target.name); await refreshAll(); }
   };
 
   let loginsFor = null;
@@ -308,7 +317,7 @@ export function pageHtml(nonce) {
         const td = cell(tr, "Can't reach this school (" + (r.error || 'no answer') + ')', 'bad'); td.colSpan = 8;
       } else {
         cell(tr, r.plan); cell(tr, r.status, r.statusClass); cell(tr, r.daysLeft, r.daysClass); cell(tr, r.lastPayment);
-        cell(tr, r.usage, r.usageClass); cell(tr, r.sms, r.smsClass); cell(tr, r.modes, r.modesClass); cell(tr, r.version);
+        cell(tr, r.usage, r.usageClass); cell(tr, r.sms, r.smsClass); cell(tr, r.modes, r.modesClass); cell(tr, r.version + (r.behind ? ' (not the pilot’s)' : ''), r.behind ? 'warn' : '');
       }
       const td = document.createElement('td'); const a = document.createElement('a');
       a.href = r.superadminUrl; a.textContent = 'Superadmin'; a.target = '_blank'; a.rel = 'noopener noreferrer';
@@ -352,7 +361,8 @@ export function pageHtml(nonce) {
     if (!entries.length) { const tr = document.createElement('tr'); cell(tr, 'Nothing relayed yet.').colSpan = 6; body.appendChild(tr); }
   }
 
-  async function refreshAll() { if (await loadRegistry()) { show(true); await Promise.all([loadTable(), loadDigest(), loadRelay()]); } }
+${schoolsScript}
+  async function refreshAll() { if (await loadRegistry()) { show(true); await Promise.all([loadTable(), loadDigest(), loadRelay(), loadJobs()]); } }
 
   $('signin-form').onsubmit = async (e) => {
     e.preventDefault(); $('signin-error').textContent = '';
