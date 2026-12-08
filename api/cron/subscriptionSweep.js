@@ -20,6 +20,7 @@ import { invalidatePlanCache } from '../_lib/schoolPlan.js';
 import { readBillingSettings } from '../_lib/billingSettings.js';
 import { sendQueuedReminders } from '../_lib/billingReminders.js';
 import { suspendedState } from '../_lib/runtimeModes.js';
+import { ensureSchoolFlags } from '../_lib/schoolFlags.js';
 
 /**
  * Claims self-heal — Phase 13 / 05 D4.
@@ -118,6 +119,14 @@ export default async function handler(req, res) {
     await ensureDefaultSessions(getDb(), { actor: 'system:subscriptionSweep', log });
   } catch (err) {
     log.error('Default session bootstrap failed', err);
+  }
+
+  // 017Fixes: a school set up before its setup wrote the switches. Before the
+  // billing check, which reads one of them.
+  try {
+    if (await ensureSchoolFlags(getDb())) log.info('Feature switches written for a new school');
+  } catch (err) {
+    log.error('Writing the feature switches failed', err);
   }
 
   if (!(await isEnabled('billing.enabled'))) {

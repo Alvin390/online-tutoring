@@ -7,6 +7,7 @@ import { STATUS, publicProjection, paymentPatch, addCalendarMonth } from './subs
 import { readBillingSettings } from './billingSettings.js';
 import { invalidatePlanCache } from './schoolPlan.js';
 import { checkPayment, preparePaymentInTx } from './payments.js';
+import { NEW_SCHOOL_FLAGS } from './schoolFlags.js';
 import { verifyConsoleRequest, TIMESTAMP_HEADER, SIGNATURE_HEADER } from './consoleSignature.js';
 
 /**
@@ -99,6 +100,7 @@ export async function runSetup(body, { now = Date.now(), log }) {
   const fingerprint = setupFingerprint(body);
   const platformRef = db.doc(PLATFORM);
   const subRef = db.doc('subscription/current');
+  const flagsRef = db.doc('config/flags');
   const [platformSnap, subSnap] = await Promise.all([platformRef.get(), subRef.get()]);
   const done = platformSnap.exists ? platformSnap.data().setup : null;
   if (done) {
@@ -132,7 +134,7 @@ export async function runSetup(body, { now = Date.now(), log }) {
 
   // The state, the owner and the setup record together: all or nothing.
   await db.runTransaction(async (tx) => {
-    const [p, s] = await Promise.all([tx.get(platformRef), tx.get(subRef)]);
+    const [p, s, flags] = await Promise.all([tx.get(platformRef), tx.get(subRef), tx.get(flagsRef)]);
     if (p.exists && p.data().setup) throw new ApiError(409, 'already_set_up', 'This school is already set up.');
     if (s.exists) throw new ApiError(409, 'already_set_up', 'This school is already set up.');
     let sub;
@@ -152,6 +154,8 @@ export async function runSetup(body, { now = Date.now(), log }) {
     } else {
       sub = firstStatePatch(state, now);
     }
+    // 017Fixes: the features on; the package decides which the school may use.
+    if (!flags.exists) tx.set(flagsRef, { ...NEW_SCHOOL_FLAGS });
     tx.set(subRef, { ...sub, ownerUid, createdBy: 'console', updatedAt: FieldValue.serverTimestamp() });
     if (writePayment) {
       writePayment({ tier: state.tier, periodFrom: new Date(answer.state.window.from), periodTo: new Date(answer.state.window.to), kind: 'payment', source: 'console', actor: 'console' });

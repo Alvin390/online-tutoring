@@ -10,6 +10,8 @@ import {
 import { planPrices } from '../_lib/planPrices.js';
 import { badRequest } from '../_lib/errors.js';
 import { tryWriteAudit, AuditAction } from '../_lib/audit.js';
+import { isEarlyRenewal } from '../_lib/subscription.js';
+import { readBillingSettings } from '../_lib/billingSettings.js';
 
 /**
  * Checkout — Phase 03 D3.
@@ -80,6 +82,16 @@ export default createHandler({
     ]);
     const amountKes = prices[tier];
 
+    // 017Fixes: paid while the red alert is on, the new month starts when this
+    // one ends. For a card that means a one-off charge now: with a plan,
+    // Paystack would start its monthly cycle today and the days left would be
+    // lost. The webhook then starts the card's automatic renewals from the end
+    // of the month paid for.
+    const currentRef = db.doc('subscription/current');
+    const [currentSnap, settings] = await Promise.all([currentRef.get(), readBillingSettings(db)]);
+    const renewal = isEarlyRenewal(currentSnap.exists ? currentSnap.data() : null, Date.now(), settings);
+    const planCode = isAuto ? planCodeForTier(tier) : null;
+
     await db.collection('billing').doc('checkouts').collection('items').doc(reference).set({
       reference,
       tier,
@@ -88,6 +100,7 @@ export default createHandler({
       uid: user.uid,
       customerCode: customer.customer_code,
       amountKes,
+      renewal,
       status: 'initialized',
       createdAt: FieldValue.serverTimestamp(),
     });
@@ -96,8 +109,7 @@ export default createHandler({
     // webhooks (which carry no metadata) can still sync the owner's claims.
     // Only onto an existing record — a first purchase gets it from the
     // charge.success webhook's metadata instead.
-    const currentRef = db.doc('subscription/current');
-    if ((await currentRef.get()).exists) {
+    if (currentSnap.exists) {
       await currentRef.set({ ownerUid: user.uid }, { merge: true });
     }
 
@@ -112,7 +124,7 @@ export default createHandler({
       // what makes Paystack create the recurring subscription; mobile money is
       // a one-off charge at the same price.
       amountKes,
-      ...(isAuto ? { planCode: planCodeForTier(tier) } : {}),
+      ...(planCode && !renewal ? { planCode } : {}),
       metadata: {
         uid: user.uid,
         tier,

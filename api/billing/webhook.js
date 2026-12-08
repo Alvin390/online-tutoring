@@ -7,6 +7,8 @@ import {
   signedByOtherMode,
   isPaystackIp,
   disableSubscription,
+  createSubscription,
+  planCodeForTier,
   tierForPlanCode,
 } from '../_lib/paystack.js';
 import { TIER_RANK } from '../_lib/auth.js';
@@ -14,7 +16,7 @@ import { clientIp } from '../_lib/rateLimit.js';
 import { eventOwnership, ignoredSummary } from '../_lib/webhookOwnership.js';
 import { paystackMode } from '../_lib/mode.js';
 import { tryWriteAudit, AuditAction } from '../_lib/audit.js';
-import { STATUS, publicProjection, paymentPatch } from '../_lib/subscription.js';
+import { STATUS, publicProjection, paymentPatch, toMillis } from '../_lib/subscription.js';
 import { readBillingSettings } from '../_lib/billingSettings.js';
 import { setUserClaims } from '../_lib/claims.js';
 import { paystackPaymentRef, paystackPaymentRecord } from '../_lib/payments.js';
@@ -269,6 +271,50 @@ async function disablePreviousSubscription({ before, newCode, log, requestId }) 
   }
 }
 
+/**
+ * 017Fixes — a card renewal paid early was one charge (see initialize.js):
+ * start the card's automatic renewals at the end of the month just paid for.
+ * The payment is already saved as 'manual', so if this fails the school has
+ * its month and gets the usual reminders to pay again. Never throws.
+ */
+async function startCardRenewals({ subRef, data, tier, startAt, log, requestId }) {
+  try {
+    if (data.authorization?.reusable !== true) throw new Error('The card cannot be charged again.');
+    const plan = planCodeForTier(tier);
+    const created = await createSubscription({
+      customer: data.customer?.customer_code, plan, authorization: data.authorization.authorization_code, startDate: startAt,
+    });
+    if (!created?.subscription_code) throw new Error('Paystack gave no subscription.');
+    await subRef.set({
+      renewalMode: 'auto', paystackSubscriptionCode: created.subscription_code,
+      paystackEmailToken: created.email_token ?? null, paystackPlanCode: plan,
+    }, { merge: true });
+  } catch (err) {
+    log.error('Card renewals could not be started after an early payment', err);
+    await tryWriteAudit(
+      { action: AuditAction.SUBSCRIPTION_CHANGED, actor: 'system:paystack', target: 'subscription/current',
+        after: { cardRenewals: false, reason: 'create_failed' }, context: { requestId, reference: data.reference ?? null, needsManualAction: true } },
+      log
+    );
+  }
+}
+
+/** Switches off the subscription a scheduled downgrade had waiting. Never throws. */
+async function disablePendingDowngrade({ scheduled, reason, log, requestId }) {
+  if (!scheduled?.newSubscriptionCode) return;
+  try {
+    await disableSubscription({ code: scheduled.newSubscriptionCode, token: scheduled.newEmailToken });
+  } catch (err) {
+    log.error('Could not disable the pending downgrade subscription', err);
+    await tryWriteAudit(
+      { action: AuditAction.SUBSCRIPTION_CHANGED, actor: 'system:paystack', target: 'subscription:current',
+        after: { subscription: scheduled.newSubscriptionCode, disabled: false, reason },
+        context: { requestId, needsManualAction: true } },
+      log
+    );
+  }
+}
+
 async function processEvent({ db, event, log, requestId }) {
   const subRef = db.doc('subscription/current');
   const publicRef = db.doc('subscription/public');
@@ -281,6 +327,8 @@ async function processEvent({ db, event, log, requestId }) {
   let patch = null;
   // 013Fixes / 21: the payment's own record (payment history).
   let payment = null;
+  // 017Fixes: an early card renewal — when its automatic renewals begin.
+  let cardRenewal = null;
 
   switch (event.event) {
     case 'charge.success': {
@@ -290,8 +338,15 @@ async function processEvent({ db, event, log, requestId }) {
       // checkout's metadata, then the current tier.
       const paidTier = tierForPlanCode(data.plan?.plan_code) ?? metadata.tier ?? before?.tier ?? null;
       const tier = paidTier;
-      const renewalMode = metadata.renewalMode ?? before?.renewalMode ?? 'manual';
       const now = Date.now();
+      // 017Fixes: our own record of the checkout (typed; metadata is Paystack's echo).
+      const checkoutSnap = data.reference ? await db.doc(`billing/checkouts/items/${data.reference}`).get().catch(() => null) : null;
+      const checkout = checkoutSnap?.exists ? checkoutSnap.data() : null;
+      const renewal = checkout?.renewal === true;
+      const earlyCard = renewal && checkout.renewalMode === 'auto';
+      const oneOff = metadata.renewalMode === 'manual' || earlyCard;
+      // An early card renewal is 'manual' until its subscription exists (startCardRenewals).
+      const renewalMode = earlyCard ? 'manual' : metadata.renewalMode ?? before?.renewalMode ?? 'manual';
       // 013Fixes / 20: an M-Pesa (one-time) payment follows the window rule —
       // early extends from the current end, locked starts now. A card
       // subscription keeps Paystack's dates (subscription.create sets the end
@@ -301,7 +356,7 @@ async function processEvent({ db, event, log, requestId }) {
       // carries no metadata, and the stored mode can be stale: the live
       // school is gifted, stored 'manual', and still holds an old Paystack
       // subscription; routing on the stored mode would end its gift.
-      const manual = metadata.renewalMode === 'manual' ? paymentPatch(before, { tier, now, renewalMode }) : null;
+      const manual = oneOff ? paymentPatch(before, { tier, now, renewalMode }) : null;
       const windowFields = manual
         ? manual.patch
         : {
@@ -327,11 +382,13 @@ async function processEvent({ db, event, log, requestId }) {
       // person just chose to pay by M-Pesa. A RECURRING card charge cannot
       // reach this branch — a manual checkout never produces recurring charges
       // — so this can never disable a healthy subscription on its own renewal.
-      if (metadata.renewalMode === 'manual') {
-        await disablePreviousSubscription({ before, newCode: null, log, requestId });
-      }
+      // (017Fixes: or renewed early by card, whose new subscription follows.)
+      let replaced = null;
+      if (oneOff) replaced = await disablePreviousSubscription({ before, newCode: null, log, requestId });
 
       patch = {
+        // The app turned it off itself: Paystack's report of it must not cancel the school.
+        ...(replaced ? { disabledByApp: FieldValue.arrayUnion(replaced) } : {}),
         renewalMode,
         paymentChannel: data.channel ?? null,
         // The period (begun now or queued — then the tier waits in nextTier),
@@ -365,8 +422,15 @@ async function processEvent({ db, event, log, requestId }) {
       if (metadata.uid) patch.ownerUid = metadata.uid;
       if (data.plan?.plan_code) patch.paystackPlanCode = data.plan.plan_code;
 
+      if (earlyCard) cardRenewal = { tier, startAt: manual.window.to };
+
       const scheduled = before?.scheduledTierChange;
-      if (scheduled?.tier) {
+      if (scheduled?.tier && renewal) {
+        // 017Fixes: the plan paid for at renewal replaces any change scheduled
+        // before, and starts with its own month (nextTier), not today.
+        patch.scheduledTierChange = null;
+        await disablePendingDowngrade({ scheduled, reason: 'renewal_replaced_downgrade', log, requestId });
+      } else if (scheduled?.tier) {
         const isUpgrade = metadata.tier
           && (TIER_RANK[metadata.tier] ?? 0) > (TIER_RANK[before?.tier] ?? 0);
 
@@ -375,19 +439,7 @@ async function processEvent({ db, event, log, requestId }) {
           // not charged yet, so switch it off and drop the schedule.
           patch.tier = metadata.tier;
           patch.scheduledTierChange = null;
-          if (scheduled.newSubscriptionCode) {
-            try {
-              await disableSubscription({ code: scheduled.newSubscriptionCode, token: scheduled.newEmailToken });
-            } catch (err) {
-              log.error('Could not disable the pending downgrade subscription after an upgrade', err);
-              await tryWriteAudit(
-                { action: AuditAction.SUBSCRIPTION_CHANGED, actor: 'system:paystack', target: 'subscription:current',
-                  after: { subscription: scheduled.newSubscriptionCode, disabled: false, reason: 'upgrade_superseded_downgrade' },
-                  context: { requestId, needsManualAction: true } },
-                log
-              );
-            }
-          }
+          await disablePendingDowngrade({ scheduled, reason: 'upgrade_superseded_downgrade', log, requestId });
         } else if (paidTier === scheduled.tier) {
           // The cheaper plan's first charge: the downgrade takes effect now,
           // and the subscription being billed becomes the current one.
@@ -408,11 +460,8 @@ async function processEvent({ db, event, log, requestId }) {
       // around a change, the price before it and the amount the checkout was
       // started with count too.
       const paidTierNow = patch.tier ?? patch.nextTier;
-      const [priceInfo, checkoutSnap] = await Promise.all([
-        planPrices(db),
-        data.reference ? db.doc(`billing/checkouts/items/${data.reference}`).get().catch(() => null) : null,
-      ]);
-      const checkoutKes = checkoutSnap?.exists ? checkoutSnap.data().amountKes ?? null : null;
+      const priceInfo = await planPrices(db);
+      const checkoutKes = checkout?.amountKes ?? null;
       const expectedKes = priceInfo.prices[paidTierNow];
       const paidKes = typeof data.amount === 'number' ? data.amount / 100 : null;
       if (expectedKes && paidKes != null && !acceptedPrices(paidTierNow, priceInfo, checkoutKes).has(paidKes)) {
@@ -469,12 +518,16 @@ async function processEvent({ db, event, log, requestId }) {
       patch = {
         // 013Fixes / 39: Paystack will report the replaced one as disabled.
         ...(replaced ? { disabledByApp: FieldValue.arrayUnion(replaced) } : {}),
-        status: STATUS.ACTIVE,
         renewalMode: 'auto',
         paystackSubscriptionCode: data.subscription_code ?? null,
         paystackPlanCode: data.plan?.plan_code ?? null,
         paystackEmailToken: data.email_token ?? null,
-        currentPeriodEnd: data.next_payment_date ? new Date(data.next_payment_date) : monthFromNow(),
+        // 017Fixes: a month already paid for and waiting keeps its dates (and a
+        // trial stays a trial until it starts).
+        ...(toMillis(before?.nextPeriodStart) > Date.now() ? {} : {
+          status: STATUS.ACTIVE,
+          currentPeriodEnd: data.next_payment_date ? new Date(data.next_payment_date) : monthFromNow(),
+        }),
         updatedAt: FieldValue.serverTimestamp(),
       };
       break;
@@ -526,6 +579,8 @@ async function processEvent({ db, event, log, requestId }) {
     const finalTier = patch.tier ?? patch.nextTier ?? payment.tier;
     await paystackPaymentRef(db, payment.reference).set(paystackPaymentRecord({ ...payment, tier: finalTier }));
   }
+
+  if (cardRenewal) await startCardRenewals({ subRef, data, ...cardRenewal, log, requestId });
 
   const after = (await subRef.get()).data();
 

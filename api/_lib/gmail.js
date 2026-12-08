@@ -121,6 +121,14 @@ function base64Body(text) {
   return (Buffer.from(String(text ?? ''), 'utf8').toString('base64').match(/.{1,76}/g) ?? ['']).join('\r\n');
 }
 
+const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** 017Fixes: plain text as HTML (escaped, links clickable), for a message sent without its own HTML. */
+export function textToHtml(text) {
+  return escapeHtml(String(text ?? '')).split(/\n{2,}/)
+    .map((p) => `<p>${p.replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`).replace(/\n/g, '<br>')}</p>`).join('');
+}
+
 /**
  * An RFC 5322 message: multipart/alternative with a plain-text and an HTML
  * part (both base64, UTF-8). Plain text matters for deliverability as much as
@@ -156,7 +164,8 @@ export function buildMimeMessage({ from, fromName = 'Online Tutoring Alerts', to
     'Content-Type: text/html; charset=UTF-8',
     'Content-Transfer-Encoding: base64',
     '',
-    base64Body(html),
+    // 017Fixes: never an empty HTML part (mail apps show it instead of the text: a blank email).
+    base64Body(html || textToHtml(text)),
     `--${boundary}--`,
     '',
   ].join('\r\n');
