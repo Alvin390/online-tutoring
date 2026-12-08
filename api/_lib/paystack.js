@@ -247,6 +247,15 @@ export async function fetchSubscription(code) {
 }
 
 /**
+ * 019Fixes: Paystack's own page for changing a subscription's card
+ * (paystack_docs.txt:2384). Good for a day, and refused for a subscription that
+ * has been turned off. Whoever holds it can change or cancel the subscription.
+ */
+export async function cardPageLink(code) {
+  return (await paystackFetch(`/subscription/${encodeURIComponent(code)}/manage/link`))?.link ?? null;
+}
+
+/**
  * Creates a subscription on an existing customer and authorization, with its
  * first debit on `startDate` — Phase 13 / 05 D1. This is how a scheduled card
  * downgrade really changes the plan: the cheaper subscription is created to

@@ -118,6 +118,8 @@ export default defineConfig({
           '**/SmsUnitsCard-*.js',
           // 017Fixes: the renewal rule and the payment confirmation (staff billing).
           '**/renewal-*.js', '**/PaymentResult-*.js',
+          // 019Fixes: the school's card and its expiry notice.
+          '**/CardPanel-*.js', '**/CardExpiryNotice-*.js', '**/cardExpiry-*.js',
           // 013Fixes / 18: the superadmin billing settings card (and its API calls).
           '**/BillingSettings-*.js',
           '**/adminBilling-*.js',

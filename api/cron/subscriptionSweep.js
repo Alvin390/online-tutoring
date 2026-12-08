@@ -8,6 +8,7 @@ import {
   reminderEnd,
   reminderKind,
   publicProjection,
+  cardSubscription,
   dueReminders,
   isDueForDeletion,
 } from '../_lib/subscription.js';
@@ -21,6 +22,7 @@ import { readBillingSettings } from '../_lib/billingSettings.js';
 import { sendQueuedReminders } from '../_lib/billingReminders.js';
 import { suspendedState } from '../_lib/runtimeModes.js';
 import { ensureSchoolFlags } from '../_lib/schoolFlags.js';
+import { refreshCard } from '../_lib/card.js';
 
 /**
  * Claims self-heal — Phase 13 / 05 D4.
@@ -156,7 +158,9 @@ export default async function handler(req, res) {
     const fresh = publicProjection(sub, settings) ?? {};
     const stored = pub.exists ? pub.data() ?? {} : {};
     if (!pub.exists || !Object.prototype.hasOwnProperty.call(stored, 'comp')
-        || stored.endsAt !== fresh.endsAt || stored.countdownFrom !== fresh.countdownFrom || stored.renews !== fresh.renews) {
+        || stored.endsAt !== fresh.endsAt || stored.countdownFrom !== fresh.countdownFrom || stored.renews !== fresh.renews
+        // 019Fixes: one written before it carried the card.
+        || stored.canChangeCard !== fresh.canChangeCard) {
       await db.doc('subscription/public').set(fresh, { merge: false });
       result.reprojected = true;
       log.info('Subscription projection refreshed');
@@ -211,6 +215,16 @@ export default async function handler(req, res) {
       });
     } catch (err) {
       log.error('Claims self-heal failed', err);
+    }
+
+    // --- 1c. 019Fixes: the card of a school already paying by card (asked
+    //         once; after that its payments keep it up to date).
+    if (sub.card === undefined && cardSubscription({ ...sub, status: resolved.status })) {
+      try {
+        await refreshCard(db, { ...sub, status: resolved.status });
+      } catch (err) {
+        log.warn('Could not look up the card', { code: err?.code });
+      }
     }
 
     // --- 2. Reminders — 013Fixes / 23 (see dueReminders, billingReminders.js)

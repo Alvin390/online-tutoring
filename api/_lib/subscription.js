@@ -460,12 +460,30 @@ export function dueReminders(sub, now = Date.now(), settings = BILLING_DEFAULTS)
   return due;
 }
 
+/**
+ * 019Fixes — the Paystack subscription whose card the school can change: the
+ * one that will be charged next (a waiting downgrade's, if there is one). null
+ * when the plan isn't renewing from a card: M-Pesa, a gift, cancelled, or
+ * locked (paying again takes a new card anyway).
+ */
+export function cardSubscription(sub) {
+  if (!sub || sub.renewalMode !== 'auto' || sub.grantedBySuperadmin === true || sub.cancelAtPeriodEnd === true) return null;
+  if (![STATUS.TRIALING, STATUS.ACTIVE, STATUS.PAST_DUE, STATUS.GRACE].includes(sub.status)) return null;
+  return sub.scheduledTierChange?.newSubscriptionCode ?? sub.paystackSubscriptionCode ?? null;
+}
+
 /** Redacted projection safe to expose at `subscription/public`. */
 export function publicProjection(sub, settings = BILLING_DEFAULTS) {
   if (!sub) return null;
   // 013Fixes / 18: the window the screens count down to (see billingWindow).
   const window = billingWindow(sub, settings);
+  const canChangeCard = cardSubscription(sub) != null;
   return {
+    // 019Fixes: the card it renews from, as printed on a receipt.
+    canChangeCard,
+    card: canChangeCard && sub.card
+      ? { brand: sub.card.brand ?? null, last4: sub.card.last4 ?? null, expMonth: sub.card.expMonth ?? null, expYear: sub.card.expYear ?? null }
+      : null,
     endsAt: window?.endsAt ?? null,
     countdownFrom: window?.countdownFrom ?? null,
     renews: window?.renews === true,
