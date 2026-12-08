@@ -391,6 +391,8 @@ async function opsReport(request, env) {
     const all = await readRegistry(env.CONSOLE_KV);
     const school = all.find((s) => s.id === job.schoolId);
     if (job.kind === 'provision' && body.status === 'failed' && school?.status === 'provisioning') await setStatus(env.CONSOLE_KV, school.id, 'failed');
+    // Up after all (a re-run started on GitHub, without Retry here): waiting for its setup again.
+    if (job.kind === 'provision' && body.step === 'done' && body.status === 'ok' && school?.status === 'failed') await setStatus(env.CONSOLE_KV, school.id, 'provisioning');
     if (job.kind === 'delete' && body.step === 'done' && body.status === 'ok' && school) await forgetSchool(env, school);
     return json(200, { ok: true, state: job.state });
   } catch (err) {

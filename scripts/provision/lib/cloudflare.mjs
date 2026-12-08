@@ -6,7 +6,9 @@ import { execFileSync } from 'node:child_process';
  * wrangler's own login. Output is parsed, never echoed (secret names only).
  */
 export function wranglerRunner({ cwd = process.cwd(), env = process.env } = {}) {
-  return (args, { input } = {}) => execFileSync('npx', ['wrangler', ...args], {
+  // On Windows the command goes through a shell, which would split an argument at its spaces.
+  const quote = (a) => (process.platform === 'win32' && a.includes(' ') ? `"${a}"` : a);
+  return (args, { input } = {}) => execFileSync('npx', ['wrangler', ...args.map(quote)], {
     cwd, env: { ...env, CI: 'true' }, encoding: 'utf8', shell: process.platform === 'win32', input: input ?? '', stdio: ['pipe', 'pipe', 'pipe'],
     maxBuffer: 32 * 1024 * 1024, timeout: 5 * 60_000, killSignal: 'SIGKILL',
   });

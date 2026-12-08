@@ -57,7 +57,7 @@ export function firebaseDeploy(projectId, cwd = process.cwd()) {
       env: { ...process.env, GOOGLE_APPLICATION_CREDENTIALS: adc, XDG_CONFIG_HOME: dir, FIREBASE_TOKEN: '' },
     });
   } catch (err) {
-    const why = String(err.stderr ?? err.stdout ?? err.message).split(String.fromCharCode(10)).filter((l) => /Error|error:/.test(l)).slice(0, 3).join(' ');
+    const why = `${err.stderr ?? ''}${String.fromCharCode(10)}${err.stdout ?? ''}`.split(String.fromCharCode(10)).filter((l) => /Error|error:/.test(l)).slice(0, 3).join(' ');
     throw new Error(`rules deploy failed: ${why || 'see the workflow log'}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
