@@ -14,6 +14,7 @@ import platformStatus from '../api/platform/status.js';
 import schoolLogins from '../api/school/logins.js';
 import authLoginAttempt from '../api/auth/loginAttempt.js';
 
+import billingCard from '../api/billing/card.js';
 import billingInitialize from '../api/billing/initialize.js';
 import billingManage from '../api/billing/manage.js';
 import billingPayments from '../api/billing/payments.js';
@@ -118,6 +119,7 @@ export const STATIC_ROUTES = {
   '/api/school/logins': schoolLogins,
   '/api/auth/loginAttempt': authLoginAttempt,
 
+  '/api/billing/card': billingCard,
   '/api/billing/initialize': billingInitialize,
   '/api/billing/manage': billingManage,
   '/api/billing/payments': billingPayments,

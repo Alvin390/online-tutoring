@@ -85,13 +85,14 @@ export const externalCalls = [];
  *   paystack.fail           { [pathFragment]: httpStatus } — fail matching calls
  *   paystack.verify         { [reference]: transaction } — /transaction/verify answers (013Fixes / 21)
  *   paystack.plans          { [planCode]: amountInCents } — GET /plan/:code answers (013Fixes / 25)
+ *   paystack.subscriptions  { [code]: subscription } — GET /subscription/:code and its card page (019Fixes)
  *   gmail.fail              HTTP status for the next Gmail send(s), or null
  *   gmail.oauthError        error string for the token endpoint, or null
  */
 export const fakes = {
   daraja: { queryResultCode: '0', seq: 0 },
   // hold: a promise every Paystack call awaits first (a slow Paystack; 013Fixes / 28).
-  paystack: { fail: {}, verify: {}, plans: {}, hold: null, seq: 0 },
+  paystack: { fail: {}, verify: {}, plans: {}, subscriptions: {}, hold: null, seq: 0 },
   // hold: a promise the fake Gmail send awaits before answering.
   gmail: { fail: null, oauthError: null, seq: 0, hold: null },
   storage: { fail: null, objects: new Map() },
@@ -107,6 +108,7 @@ export function resetFakes() {
   fakes.paystack.fail = {};
   fakes.paystack.verify = {};
   fakes.paystack.plans = {};
+  fakes.paystack.subscriptions = {};
   fakes.paystack.hold = null;
   fakes.gmail.fail = null;
   fakes.gmail.oauthError = null;
@@ -195,6 +197,17 @@ export function installFetchGuard() {
       if (pathname.startsWith('/transaction/verify/')) {
         const tx = fakes.paystack.verify[decodeURIComponent(pathname.slice('/transaction/verify/'.length))];
         if (tx) return json({ status: true, message: 'Verification successful', data: tx });
+      }
+      // As the real test-mode API answered, 2026-12-08: a card page only for a live one.
+      const asked = /^\/subscription\/([^/]+)(\/manage\/link)?$/.exec(pathname);
+      if (asked && (call.method ?? 'GET') === 'GET' && fakes.paystack.subscriptions[asked[1]]) {
+        const found = fakes.paystack.subscriptions[asked[1]];
+        if (!asked[2]) return json({ status: true, message: 'Subscription retrieved successfully', data: { subscription_code: asked[1], ...found } });
+        if (found.status === 'cancelled') return json({ status: false, message: 'Cannot generate link for subscriptions with status: cancelled' }, 400);
+        return json({ status: true, message: 'Link generated', data: { link: `https://paystack.com/manage/subscriptions/${asked[1]}x?subscription_token=fake.token.here` } });
+      }
+      if (pathname === '/subscription/enable') {
+        return json({ status: false, message: 'Subscription has been cancelled, and cannot be reactivated' }, 400);
       }
       if (pathname === '/subscription' && call.method === 'POST') {
         return json({ status: true, data: { subscription_code: `SUB_fake_${fakes.paystack.seq}`, email_token: `tok_${fakes.paystack.seq}` } });

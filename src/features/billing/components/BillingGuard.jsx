@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useBilling } from '../context/BillingContext';
-import GracePeriodCountdown from './GracePeriodCountdown';
+import BillingNotices from './BillingNotices';
 
 /**
  * Subscription lockout — Phase 03 D6.
@@ -25,7 +25,7 @@ export default function BillingGuard({ children }) {
   if (!billingEnabled || loading) {
     return (
       <>
-        <GracePeriodCountdown />
+        <BillingNotices />
         {children}
       </>
     );
@@ -37,7 +37,7 @@ export default function BillingGuard({ children }) {
 
   return (
     <>
-      <GracePeriodCountdown />
+      <BillingNotices />
       {children}
     </>
   );

@@ -28,3 +28,7 @@ export const cancelDowngrade = () => apiPost('/api/billing/manage', { action: 'c
 
 /** 013Fixes / 21: the school's payments, newest first, 20 a page ({ items, nextCursor }). */
 export const getSchoolPayments = (cursor) => apiPost('/api/billing/payments', cursor ? { cursor } : {});
+
+/** 019Fixes: which card Paystack charges now ({ card, canChangeCard }), and Paystack's page for changing it ({ url }). */
+export const refreshCard = () => apiPost('/api/billing/card', { action: 'refresh' });
+export const cardPage = () => apiPost('/api/billing/card', { action: 'change' });

@@ -156,20 +156,21 @@ describe('D2 an upgrade always wins (B9b)', () => {
 
 // ---------------------------------------------------------------------------
 describe('D3 undo', () => {
-  it('cancel_downgrade disables the new subscription, re-enables the old one, clears the schedule', async () => {
+  it('cancel_downgrade disables the new subscription, starts the old plan again, clears the schedule', async () => {
     await call('/api/billing/manage', { token: gold, body: { action: 'schedule_downgrade', tier: 'bronze' } });
     const pending = (await sub()).scheduledTierChange.newSubscriptionCode;
 
     const res = await call('/api/billing/manage', { token: gold, body: { action: 'cancel_downgrade' } });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(paystack('/subscription/disable').at(-1).body.code).toBe(pending);
-    expect(paystack('/subscription/enable').at(-1).body).toEqual({ code: 'SUB_gold', token: 'tok_gold' });
+    // 019Fixes: a new subscription; Paystack can't re-enable the old one.
+    expect(paystack('/subscription').filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/subscription').at(-1).body).toMatchObject({ plan: 'PLN_gold' });
     expect((await sub()).scheduledTierChange).toBeNull();
   });
 
-  it('a failed re-enable is flagged needsManualAction and tells the teacher to renew manually', async () => {
+  it('a failed restart is flagged needsManualAction and tells the teacher to renew manually', async () => {
     await call('/api/billing/manage', { token: gold, body: { action: 'schedule_downgrade', tier: 'bronze' } });
-    fakes.paystack.fail = { '/subscription/enable': 400 };
+    await db.doc('subscription/current').set({ paystackAuthorizationCode: null }, { merge: true });
     const res = await call('/api/billing/manage', { token: gold, body: { action: 'cancel_downgrade' } });
     expect(res.status).toBe(200);
     expect(res.body.manualRenewalNeeded).toBe(true);

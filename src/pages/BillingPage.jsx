@@ -23,6 +23,8 @@ const formatNairobiDay = (ms) => new Date(ms).toLocaleDateString('en-KE', { day:
 
 // 013Fixes / 21: loaded only when "Show payments" is pressed.
 const SchoolPayments = lazy(() => import('@/features/billing/payments/SchoolPayments'));
+// 019Fixes: loaded only for a school that pays by card.
+const CardPanel = lazy(() => import('@/features/billing/card/CardPanel'));
 // 017Fixes: loaded only on the way back from Paystack.
 const PaymentResult = lazy(() => import('@/features/billing/components/PaymentResult'));
 
@@ -250,8 +252,9 @@ export default function BillingPage() {
   const handleResume = async () => {
     setBusy(true);
     try {
-      await resumeSubscription();
-      showSuccess('Your subscription will continue as normal.');
+      const result = await resumeSubscription();
+      if (result?.manualRenewalNeeded) showError(result.note);
+      else showSuccess('Your subscription will continue as normal.');
       await refresh();
     } catch (err) {
       showError(err?.message ?? 'Could not resume. Please try again.');
@@ -391,6 +394,10 @@ export default function BillingPage() {
             </div>
           )}
         </m.div>
+      )}
+
+      {subscription?.canChangeCard && (
+        <Suspense fallback={null}><CardPanel subscription={subscription} /></Suspense>
       )}
 
       {/* 013Fixes / 21: the school's payments, one paged query when opened. */}

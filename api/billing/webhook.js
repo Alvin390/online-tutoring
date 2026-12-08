@@ -16,7 +16,8 @@ import { clientIp } from '../_lib/rateLimit.js';
 import { eventOwnership, ignoredSummary } from '../_lib/webhookOwnership.js';
 import { paystackMode } from '../_lib/mode.js';
 import { tryWriteAudit, AuditAction } from '../_lib/audit.js';
-import { STATUS, publicProjection, paymentPatch, toMillis } from '../_lib/subscription.js';
+import { STATUS, publicProjection, paymentPatch, toMillis, cardSubscription } from '../_lib/subscription.js';
+import { cardPatch } from '../_lib/card.js';
 import { readBillingSettings } from '../_lib/billingSettings.js';
 import { setUserClaims } from '../_lib/claims.js';
 import { paystackPaymentRef, paystackPaymentRecord } from '../_lib/payments.js';
@@ -55,6 +56,13 @@ const HANDLED_EVENTS = new Set([
   'invoice.update',
   'invoice.payment_failed',
 ]);
+
+/**
+ * 019Fixes — to save a new card, Paystack charges "a tiny amount" and refunds
+ * it. That must never buy a month. It is not one of our checkouts, and nowhere
+ * near a plan's price: under a twentieth of it.
+ */
+const CARD_CHECK_SHARE = 0.05;
 
 function monthFromNow(from = Date.now()) {
   const d = new Date(from);
@@ -342,6 +350,12 @@ async function processEvent({ db, event, log, requestId }) {
       // 017Fixes: our own record of the checkout (typed; metadata is Paystack's echo).
       const checkoutSnap = data.reference ? await db.doc(`billing/checkouts/items/${data.reference}`).get().catch(() => null) : null;
       const checkout = checkoutSnap?.exists ? checkoutSnap.data() : null;
+      const priceInfo = await planPrices(db);
+      const paidKes = typeof data.amount === 'number' ? data.amount / 100 : null;
+      if (!checkout && paidKes != null && paidKes < (priceInfo.prices[tier] ?? 0) * CARD_CHECK_SHARE) {
+        log.info('A card check, not a payment; nothing to change', { reference: data.reference ?? null, paidKes });
+        return 'processed';
+      }
       const renewal = checkout?.renewal === true;
       const earlyCard = renewal && checkout.renewalMode === 'auto';
       const oneOff = metadata.renewalMode === 'manual' || earlyCard;
@@ -403,6 +417,7 @@ async function processEvent({ db, event, log, requestId }) {
           data.authorization?.reusable === true
             ? data.authorization.authorization_code
             : before?.paystackAuthorizationCode ?? null,
+        ...cardPatch(data.authorization), // 019Fixes
         lastPaymentAt: new Date(now),
         lastPaymentAmountKes: typeof data.amount === 'number' ? data.amount / 100 : null,
         updatedAt: FieldValue.serverTimestamp(),
@@ -460,10 +475,8 @@ async function processEvent({ db, event, log, requestId }) {
       // around a change, the price before it and the amount the checkout was
       // started with count too.
       const paidTierNow = patch.tier ?? patch.nextTier;
-      const priceInfo = await planPrices(db);
       const checkoutKes = checkout?.amountKes ?? null;
       const expectedKes = priceInfo.prices[paidTierNow];
-      const paidKes = typeof data.amount === 'number' ? data.amount / 100 : null;
       if (expectedKes && paidKes != null && !acceptedPrices(paidTierNow, priceInfo, checkoutKes).has(paidKes)) {
         log.warn('Charged amount does not match the tier price', { tier: patch.tier ?? patch.nextTier, paidKes, expectedKes });
         await tryWriteAudit(
@@ -522,6 +535,7 @@ async function processEvent({ db, event, log, requestId }) {
         paystackSubscriptionCode: data.subscription_code ?? null,
         paystackPlanCode: data.plan?.plan_code ?? null,
         paystackEmailToken: data.email_token ?? null,
+        ...cardPatch(data.authorization), // 019Fixes
         // 017Fixes: a month already paid for and waiting keeps its dates (and a
         // trial stays a trial until it starts).
         ...(toMillis(before?.nextPeriodStart) > Date.now() ? {} : {
@@ -559,6 +573,8 @@ async function processEvent({ db, event, log, requestId }) {
     case 'invoice.update': {
       patch = {
         lastInvoiceAt: FieldValue.serverTimestamp(),
+        // 019Fixes: the card about to be charged (the invoice comes 3 days before).
+        ...(event.event === 'invoice.create' && data.subscription?.subscription_code === cardSubscription(before) ? cardPatch(data.authorization) : {}),
         updatedAt: FieldValue.serverTimestamp(),
       };
       break;
