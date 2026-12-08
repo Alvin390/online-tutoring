@@ -13,7 +13,7 @@ import {
   checkSlug, checkSlugFree, checkLogins, checkState, projectIdFor, readRetired, retireSlug, welcomePack,
 } from './lib/newSchool.js';
 import {
-  createJob, dispatchJob, readJob, listJobs, recordStep, verifyOps, publicJob, isRetryable, JobError,
+  createJob, dispatchJob, readJob, listJobs, latestJobFor, recordStep, verifyOps, publicJob, isRetryable, JobError,
 } from './lib/jobs.js';
 
 /**
@@ -228,6 +228,14 @@ async function deleteRequest(request, env) {
     const pilot = isPilot(school);
     if (pilot && body?.pilotConfirmed !== true) return fail(400, 'pilot_unconfirmed', 'Tick "This is the pilot school" to go on.');
     if (!school.workerName || !school.firebaseProjectId) return fail(409, 'no_ids', 'Enter the Worker and project id in Edit first.');
+    // Asked twice (a double click): the delete already under way, never a second one.
+    const last = school.status === 'deleting' ? await latestJobFor(env.CONSOLE_KV, school.id, 'delete') : null;
+    if (last && last.state !== 'done') {
+      if (!isRetryable(last)) return json(202, { ok: true, job: publicJob(last), message: 'It is already being deleted.' });
+      const again = await dispatchJob(env, last);
+      await writeAudit(env.CONSOLE_KV, { action: 'school.delete', school, detail: { job: last.id }, outcome: again.ok ? 'started again' : 'waiting (GitHub)' });
+      return json(202, { ok: true, job: publicJob(last), message: again.message });
+    }
     if (school.status === 'ready' || school.status === 'suspended') {
       await signedPost(school, env, '/api/platform/admin', { action: 'suspend', message: 'This school is closing.' }).catch(() => null);
     }
@@ -352,6 +360,9 @@ async function fleet(request, env) {
     if (!school.workerName) return fail(409, 'no_worker', 'This school has no Worker.');
     targets = [school.id];
   } else return fail(400, 'bad_action', 'Release or roll back?');
+  // One at a time: a roll back sent twice would put the school forward again.
+  const busy = (await listJobs(env.CONSOLE_KV)).find((j) => j.kind === 'fleet' && j.state !== 'done' && !isRetryable(j));
+  if (busy) return fail(409, 'busy', 'A release or roll back is already running. Wait for it to finish.');
   const job = await createJob(env.CONSOLE_KV, { kind: 'fleet', targets, mode });
   const started = await dispatchJob(env, job);
   await writeAudit(env.CONSOLE_KV, { action: `fleet.${mode}`, school: null, detail: { job: job.id, schools: targets.length }, outcome: started.ok ? 'started' : 'waiting (GitHub)' });

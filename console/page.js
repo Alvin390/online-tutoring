@@ -85,15 +85,7 @@ ${newSchoolMarkup}
 
     <div class="card">
       <h2>Schools</h2>
-      <p class="muted">To list a school that was made by hand:</p>
-      <form id="add-form" class="row">
-        <input id="add-name" placeholder="School name" required maxlength="60">
-        <input id="add-url" placeholder="https://school.example" required>
-        <input id="add-secret" placeholder="Secret name (optional)" maxlength="45">
-        <button type="submit">Add school</button>
-      </form>
-      <p id="registry-error" class="bad" role="alert"></p>
-      <ul id="registry" class="muted"></ul>
+      <ul id="registry" class="schools"></ul>
       <form id="suspend-form" class="card warnbox" hidden>
         <h2 id="suspend-title">Suspend</h2>
         <p id="suspend-what"></p>
@@ -148,6 +140,15 @@ ${newSchoolMarkup}
         <div class="row"><button type="submit">Save</button><button type="button" id="edit-cancel" class="link">Cancel</button></div>
         <p id="edit-error" class="bad" role="alert"></p>
       </form>
+      <details class="byhand"><summary>List a school that was made by hand</summary>
+      <form id="add-form" class="row">
+        <input id="add-name" placeholder="School name" required maxlength="60">
+        <input id="add-url" placeholder="https://school.example" required>
+        <input id="add-secret" placeholder="Secret name (optional)" maxlength="45">
+        <button type="submit">Add school</button>
+      </form>
+      <p id="registry-error" class="bad" role="alert"></p>
+      </details>
     </div>
 
 ${jobsMarkup}
@@ -183,27 +184,15 @@ ${jobsMarkup}
     const { schools } = await res.json();
     known = schools;
     const ul = $('registry'); ul.textContent = '';
-    for (const s of schools) {
-      const li = document.createElement('li');
-      li.textContent = s.name + ' \\u2014 ' + s.url + (s.secretRef ? ' (' + s.secretRef + ')' : '') + (s.hasSecret ? ' (own secret)' : '') + ' ';
-      const ed = document.createElement('button'); ed.className = 'link'; ed.textContent = 'Edit';
-      ed.onclick = () => openEdit(s);
-      schoolButtons(li, s);
-      li.appendChild(ed); li.appendChild(document.createTextNode(' '));
-      const lg = document.createElement('button'); lg.className = 'link'; lg.textContent = 'Logins';
-      lg.onclick = () => openLogins(s);
-      li.appendChild(lg); li.appendChild(document.createTextNode(' '));
-      const sp = document.createElement('button'); sp.className = 'link'; sp.textContent = s.status === 'suspended' ? 'Reactivate' : 'Suspend';
-      sp.onclick = () => openSuspend(s);
-      li.appendChild(sp); li.appendChild(document.createTextNode(' '));
-      const dl = document.createElement('button'); dl.className = 'link'; dl.textContent = 'Delete\\u2026';
-      dl.onclick = () => openDelete(s);
-      li.appendChild(dl); li.appendChild(document.createTextNode(' '));
-      const rm = document.createElement('button'); rm.className = 'link'; rm.textContent = 'Remove';
-      rm.onclick = async () => { if (!confirm('Remove ' + s.name + ' from the console?')) return; await post('/api/registry', { action: 'remove', id: s.id }); await refreshAll(); };
-      li.appendChild(rm); ul.appendChild(li);
-    }
+    for (const s of schools) ul.appendChild(schoolRow(s));
     return true;
+  }
+
+  // One panel (edit, logins, suspend, delete) at a time, brought into view.
+  function openPanel(id) {
+    for (const f of ['edit-form', 'logins-form', 'suspend-form', 'delete-form']) $(f).hidden = f !== id;
+    $('d-pass').value = '';
+    if ($(id).scrollIntoView) $(id).scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   let known = [];
@@ -216,7 +205,7 @@ ${jobsMarkup}
     $('e-name').value = s.name;
     for (const [id, key] of Object.entries(FIELDS)) $(id).value = (s.contact || {})[key] || '';
     for (const [id, key] of Object.entries(ONCE)) { $(id).value = s[key] || ''; $(id).readOnly = Boolean(s[key]); }
-    $('edit-form').hidden = false; $('e-name').focus();
+    openPanel('edit-form'); $('e-name').focus();
   }
   $('edit-cancel').onclick = () => { $('edit-form').hidden = true; editing = null; };
   $('edit-form').onsubmit = async (e) => {
@@ -236,7 +225,7 @@ ${jobsMarkup}
     $('suspend-what').textContent = on ? 'Students and teachers of ' + s.name + ' will be locked out until you reactivate it. Its superadmin still signs in; nothing is deleted.' : 'Everyone at ' + s.name + ' gets back in, as before.';
     $('s-message').value = ''; $('s-message').hidden = !on; $('s-message').previousElementSibling.hidden = !on;
     $('s-go').textContent = on ? 'Suspend' : 'Reactivate'; $('s-go').className = on ? 'danger' : '';
-    $('suspend-note').textContent = ''; $('suspend-form').hidden = false;
+    $('suspend-note').textContent = ''; openPanel('suspend-form');
   }
   $('suspend-cancel').onclick = () => { $('suspend-form').hidden = true; };
   $('suspend-form').onsubmit = async (e) => {
@@ -255,13 +244,14 @@ ${jobsMarkup}
     target = s; $('delete-title').textContent = 'Delete ' + s.name;
     $('d-slug-hint').textContent = s.slug ? '(' + s.slug + ')' : '(none yet: enter it in Edit first)';
     $('d-slug').value = ''; $('d-pass').value = ''; $('d-pilot').checked = false; $('d-pilot-row').hidden = !s.pilot;
-    $('delete-note').textContent = ''; deleteReady(); $('delete-form').hidden = false;
+    $('delete-note').textContent = ''; deleteReady(); openPanel('delete-form');
   }
   for (const id of ['d-slug', 'd-pass', 'd-pilot']) $(id).addEventListener('input', deleteReady);
   $('d-pilot').addEventListener('change', deleteReady);
   $('delete-cancel').onclick = () => { $('delete-form').hidden = true; $('d-pass').value = ''; };
   $('delete-form').onsubmit = async (e) => {
     e.preventDefault(); if ($('d-go').disabled) return;
+    $('d-go').disabled = true; // a double click sends one request
     const res = await post('/api/delete', { id: target.id, slug: $('d-slug').value, password: $('d-pass').value, pilotConfirmed: $('d-pilot').checked });
     $('d-pass').value = ''; deleteReady();
     const j = await res.json().catch(() => ({}));
@@ -279,7 +269,7 @@ ${jobsMarkup}
   function openLogins(s) {
     loginsFor = s.id; $('logins-title').textContent = 'Logins \u2014 ' + s.name; $('logins-note').textContent = '';
     $('l-email').value = ''; $('l-pass').value = ''; $('l-pass2').value = '';
-    showCurrentLogins(); $('logins-form').hidden = false;
+    showCurrentLogins(); openPanel('logins-form');
   }
   $('logins-cancel').onclick = () => { $('logins-form').hidden = true; loginsFor = null; };
   $('logins-form').onsubmit = async (e) => {
