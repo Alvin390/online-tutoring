@@ -59,6 +59,13 @@ describe('buildMimeMessage', () => {
     expect(message.trimEnd().endsWith(`--${boundary}--`)).toBe(true);
   });
 
+  it('no HTML given: the text, escaped, with its links — never an empty part (it showed as a blank email)', () => {
+    const plain = buildMimeMessage({ from: 'a@example.com', to: 'b@example.com', subject: 's', text: 'Hi <b>\n\nSee https://x.example/superadmin' });
+    const boundary = /boundary="([^"]+)"/.exec(plain)[1];
+    const html = decodeB64(plain.split(`--${boundary}`)[2].split('\r\n\r\n')[1]);
+    expect(html).toBe('<p>Hi &lt;b&gt;</p><p>See <a href="https://x.example/superadmin">https://x.example/superadmin</a></p>');
+  });
+
   it('refuses an injected address', () => {
     expect(() => buildMimeMessage({ from: 'a@b.c', to: 'x@y.z\r\nBcc: e@v.il', subject: 's', text: 't', html: 'h' })).toThrow(/address/);
   });

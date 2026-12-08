@@ -113,6 +113,8 @@ export default createHandler({
         tier: proj.tier, status: proj.status, comp: proj.comp, renewalMode: proj.renewalMode,
         endsAt: ms(proj.endsAt), trialEndsAt: ms(proj.trialEndsAt), currentPeriodEnd: ms(proj.currentPeriodEnd),
         cancelAtPeriodEnd: proj.cancelAtPeriodEnd,
+        // 017Fixes: a card expected to pay by itself (the console's digest leaves it out).
+        renews: proj.renews,
       } : null,
       lastPayment: payment,
       usage: used,

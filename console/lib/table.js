@@ -24,17 +24,21 @@ function daysLeft(plan, now) {
   return { text: n === 1 ? '1 day' : `${n} days`, cls: n <= 7 ? 'warn' : '' };
 }
 
+const USAGE_LABELS = { activeStudents: 'learners', sessions: 'sessions', logins: 'logins' };
+
 function usageText(u) {
   if (!u) return { text: 'Not counted yet', cls: '' };
   const part = (key, label) => `${u[key] ?? '?'}/${u.limits?.[key] ?? '?'} ${label}`;
   const pcts = Object.values(u.percent ?? {}).filter((v) => typeof v === 'number');
   const cls = pcts.some((p) => p > 100) ? 'bad' : pcts.some((p) => p >= 90) ? 'warn' : '';
-  return { text: `${part('activeStudents', 'learners')} · ${part('sessions', 'sessions')} · ${part('logins', 'logins')}`, cls };
+  const over = Object.entries(USAGE_LABELS).filter(([key]) => (u.percent?.[key] ?? 0) > 100).map(([key, label]) => `${u[key] ?? '?'} of ${u.limits?.[key] ?? '?'} ${label}`);
+  return { text: `${part('activeStudents', 'learners')} · ${part('sessions', 'sessions')} · ${part('logins', 'logins')}`, cls, over };
 }
 
 function smsText(s) {
   if (!s) return { text: '—', cls: '' };
-  const cls = s.available <= 0 ? 'bad' : (s.granted > 0 && s.available < s.granted * 0.1 ? 'warn' : '');
+  // 017Fixes: a plan without SMS (Bronze) has none to run low on.
+  const cls = !(s.granted > 0) ? '' : s.available <= 0 ? 'bad' : s.available < s.granted * 0.1 ? 'warn' : '';
   return { text: `${Number(s.available).toLocaleString('en-KE')} units left`, cls };
 }
 
@@ -56,7 +60,7 @@ export function rowFor(school, result, now = Date.now()) {
   // 016Fixes / 06: the console's own details and status, for the badge and the search.
   const base = {
     id: school.id, name: school.name, url: school.url, superadminUrl: `${school.url}/superadmin`,
-    contactPerson: school.contact?.person ?? null, location: school.contact?.location ?? null,
+    contactPerson: school.contact?.person ?? null, contactPhone: school.contact?.phone ?? null, location: school.contact?.location ?? null,
     state: school.status ?? 'ready',
   };
   if (!result?.reachable) return { ...base, reachable: false, error: result?.error ?? 'no answer' };
@@ -74,6 +78,12 @@ export function rowFor(school, result, now = Date.now()) {
     plan: plan ? `${cap(plan.tier)}${plan.comp ? ' (gift)' : ''}` : '—',
     status: cap(status),
     statusClass: ['locked', 'expired', 'cancelled'].includes(status) ? 'bad' : ['past_due', 'grace'].includes(status) ? 'warn' : '',
+    statusKey: status,
+    endsOn: plan?.endsAt ? day(plan.endsAt) : null,
+    // 017Fixes: for the digest — when a locked or expired plan's period ended.
+    periodEnded: plan?.currentPeriodEnd && plan.currentPeriodEnd <= now ? day(plan.currentPeriodEnd) : null,
+    renews: plan?.renews === true,
+    overLimits: usage.over ?? [],
     daysLeft: days.text,
     daysClass: days.cls,
     lastPayment: p?.at ? `${p.amountKes != null ? kes(p.amountKes) : 'Paid'} on ${day(p.at)}${p.method ? ` (${METHODS[p.method] ?? cap(p.method)})` : ''}` : 'None yet',

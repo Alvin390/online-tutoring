@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useBilling } from '../context/BillingContext';
+import { renewalState } from '../renewal';
 
 /**
  * Grace-period countdown — Phase 03 D7. The "red beaming clock" from Q5.
@@ -53,9 +54,8 @@ export default function GracePeriodCountdown() {
 
   // 013Fixes / 18: what it counts down to — the period's end (or a legacy
   // school's graceEndsAt, which the server sends as endsAt too).
-  const deadline = endsAt ?? graceEndsAt ?? null;
-  const inWindow = countdownFrom != null && deadline != null && now >= countdownFrom && now <= deadline;
-  const active = billingEnabled && deadline != null && (inGrace || inWindow);
+  // 017Fixes: the same rule as the billing page's Renew buttons.
+  const { deadline, open: active } = renewalState({ billingEnabled, inGrace, graceEndsAt, endsAt, countdownFrom }, now);
 
   // The single interval. Only runs while the banner is actually live.
   useEffect(() => {

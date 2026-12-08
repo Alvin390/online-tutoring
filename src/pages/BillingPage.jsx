@@ -1,5 +1,5 @@
-import { useState, lazy, Suspense } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, lazy, Suspense } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { m } from 'framer-motion';
 import { useBilling } from '@features/billing/context/BillingContext';
 import { useToast } from '@/context/ToastContext';
@@ -16,12 +16,21 @@ import logger from '@utils/logger';
 import HelpFeedbackButton from '@features/reports/components/HelpFeedbackButton';
 import UsageBars from '@features/billing/usage/UsageBars';
 import { planEnd } from '@/features/billing/planEnd';
+import { renewalState, nextMonthStart, paidAhead, longDay } from '@/features/billing/renewal';
 
 /** 013Fixes / 26: "3 December 2026", Nairobi's day. */
 const formatNairobiDay = (ms) => new Date(ms).toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Nairobi' });
 
 // 013Fixes / 21: loaded only when "Show payments" is pressed.
 const SchoolPayments = lazy(() => import('@/features/billing/payments/SchoolPayments'));
+// 017Fixes: loaded only on the way back from Paystack.
+const PaymentResult = lazy(() => import('@/features/billing/components/PaymentResult'));
+
+/** The payment we are coming back from (our own reference, in Paystack's return address). */
+function returningReference(search) {
+  const ref = new URLSearchParams(search).get('ref');
+  return ref && /^sub_[a-z]+_[0-9a-f]{32}$/.test(ref) ? ref : null;
+}
 
 
 /**
@@ -93,7 +102,17 @@ function formatDate(value) {
 }
 
 export default function BillingPage() {
-  const { subscription, status, tier, isLocked, loading, refresh, plan: schoolPlan } = useBilling();
+  const {
+    subscription, status, tier, isLocked, loading, refresh, plan: schoolPlan,
+    billingEnabled, inGrace, graceEndsAt, endsAt, countdownFrom,
+  } = useBilling();
+  const { search, pathname } = useLocation();
+  const navigate = useNavigate();
+  const [paidRef] = useState(() => returningReference(search));
+  const handlePaid = () => {
+    navigate(pathname, { replace: true }); // a reload or bookmark doesn't announce it again
+    refresh();
+  };
   // 013Fixes / 27: each plan's price is the server's (the shared Paystack
   // plans, on the status call); none until it has answered.
   const priceOf = (id) => schoolPlan?.prices?.[id] ?? null;
@@ -116,10 +135,29 @@ export default function BillingPage() {
    *
    * Only these two statuses cut access (subscription.js ACCESS_GRANTED lists
    * the rest as still granted), and they are the only ones where re-buying the
-   * SAME plan is the natural action. In grace or past_due the teacher still has
-   * what they paid for, so offering "Renew" there would be noise.
+   * SAME plan is the natural action.
    */
   const hasLapsed = status === 'expired' || status === 'locked';
+
+  // 017Fixes: and while the red alert is on (it says "Renew now"): every plan
+  // can be paid for, and the month paid for starts when this one ends.
+  const [now, setNow] = useState(() => Date.now());
+  const { open: alertOn, deadline } = renewalState({ billingEnabled, inGrace, graceEndsAt, endsAt, countdownFrom }, now);
+  useEffect(() => {
+    // Wake when the alert starts or ends (a timer can wait ~24 days at most).
+    const wait = Math.min(...[countdownFrom, deadline].filter((t) => t != null && t > Date.now()).map((t) => t - Date.now()));
+    if (!Number.isFinite(wait) || wait > 2_000_000_000) return undefined;
+    const id = setTimeout(() => setNow(Date.now()), wait + 50);
+    return () => clearTimeout(id);
+  }, [countdownFrom, deadline, now]);
+  const canPay = hasLapsed || alertOn;
+  const startsOn = alertOn ? nextMonthStart(subscription, now) : null;
+  const ahead = paidAhead(subscription, now);
+  // Why the current plan's own button is off, when it is.
+  const renewNote = subscription?.comp ? 'This plan was given to you. There is nothing to pay.'
+    : subscription?.renews ? 'Renews by itself from your card.'
+      : ahead ? 'Your next month is already paid for.'
+        : countdownFrom != null && countdownFrom > now ? `You can renew from ${longDay(countdownFrom)}.` : null;
   const statusCopy = STATUS_COPY[status] ?? null;
   const chosenChannel = CHANNELS.find((c) => c.id === channel);
 
@@ -258,6 +296,10 @@ export default function BillingPage() {
         </div>
       )}
 
+      {paidRef && (
+        <Suspense fallback={null}><PaymentResult reference={paidRef} onPaid={handlePaid} /></Suspense>
+      )}
+
       {/* Current status */}
       {!loading && statusCopy && (
         <m.div
@@ -283,6 +325,16 @@ export default function BillingPage() {
               <div data-testid="plan-ends">
                 <span className="text-muted small d-block">{ends.label}</span>
                 <span className="fw-semibold">{ends.text}</span>
+              </div>
+            )}
+
+            {/* 017Fixes: a month paid for early. */}
+            {ahead && (
+              <div data-testid="paid-ahead">
+                <span className="text-muted small d-block">Next month (paid)</span>
+                <span className="fw-semibold">
+                  {TIERS[ahead.tier]?.name ?? 'Your plan'}, {longDay(ahead.from)} to {longDay(ahead.to)}
+                </span>
               </div>
             )}
 
@@ -429,7 +481,20 @@ export default function BillingPage() {
 
       {/* Payment method — chosen BEFORE the plan, because it changes what the
           plan buttons mean. */}
-      <h2 className="h5 fw-bold mt-5 mb-3">How would you like to pay?</h2>
+      {startsOn != null && (
+        <div className="alert alert-info d-flex gap-3 align-items-start mt-4 mb-0" role="status" data-testid="renew-early">
+          <i className="bi bi-calendar-check fs-5" aria-hidden="true" />
+          <div>
+            <strong>Pay now and lose no days.</strong> Your current plan carries on until {longDay(startsOn)}; the month
+            you pay for starts then, whether you renew, switch or upgrade.
+          </div>
+        </div>
+      )}
+
+      <h2 className="h5 fw-bold mt-5 mb-1">How would you like to pay?</h2>
+      <p className="text-muted small mb-3">
+        Choose one, then press a plan below. Paystack&apos;s secure page opens there for your card or M-Pesa details.
+      </p>
       <div className="row g-3 mb-2">
         {CHANNELS.map((c) => (
           <div className="col-md-4" key={c.id}>
@@ -465,9 +530,9 @@ export default function BillingPage() {
           <i className="bi bi-info-circle-fill fs-5" aria-hidden="true" />
           <div>
             <strong>M-Pesa cannot renew automatically.</strong> Our payment provider can
-            only set up automatic monthly charges on cards and bank accounts. You will
-            get reminders 7 days, 3 days, 1 day and 2 hours before your plan lapses, and
-            you renew by hand each month. Choose <strong>Card</strong> if you would
+            only set up automatic monthly charges on cards and bank accounts. We will
+            remind you by email before your plan ends, and you renew by hand each month.
+            Choose <strong>Card</strong> if you would
             rather not think about it.
           </div>
         </div>
@@ -491,9 +556,9 @@ export default function BillingPage() {
           const isCurrent = tier === id;
           const isDowngrade = TIER_RANK[id] < currentRank;
           // The renew button appears ONLY on the plan they were already on,
-          // and only once it has lapsed. Every other card keeps its normal
-          // upgrade/switch action so they can move plan instead of renewing.
-          const isRenewal = isCurrent && hasLapsed;
+          // once it has lapsed or while the red alert is on (017Fixes). Every
+          // other card keeps its upgrade/switch action.
+          const isRenewal = isCurrent && canPay;
 
           return (
             <div className="col-md-4" key={id}>
@@ -527,11 +592,13 @@ export default function BillingPage() {
                     // must stop disabling the button once the subscription has
                     // ended — otherwise the one plan the teacher most wants to
                     // pay for is the only one they cannot click.
-                    disabled={busy || (isCurrent && !hasLapsed)}
+                    disabled={busy || (isCurrent && !canPay)}
                     onClick={() => {
                       setSelectedTier(id);
-                      // A downgrade schedules; everything else buys.
-                      if (isDowngrade && !hasLapsed) setConfirmDowngrade(id);
+                      // A downgrade schedules; everything else buys. While the
+                      // red alert is on a switch buys too: the next month, on
+                      // the plan chosen.
+                      if (isDowngrade && !canPay) setConfirmDowngrade(id);
                       else handleCheckout(id);
                     }}
                   >
@@ -558,7 +625,13 @@ export default function BillingPage() {
                       subscription has lapsed there is no period left to ride
                       out, so this becomes an ordinary purchase and the promise
                       would be false. */}
-                  {isDowngrade && !hasLapsed && (
+                  {startsOn != null && (
+                    <p className="small text-muted mt-2 mb-0">Starts on {longDay(startsOn)}.</p>
+                  )}
+                  {isCurrent && !canPay && renewNote && (
+                    <p className="small text-muted mt-2 mb-0" data-testid="renew-note">{renewNote}</p>
+                  )}
+                  {isDowngrade && !canPay && (
                     <p className="small text-muted mt-2 mb-0">
                       Takes effect at the end of your current period. Nothing is deleted.
                     </p>

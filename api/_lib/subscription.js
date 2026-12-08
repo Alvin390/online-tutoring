@@ -366,6 +366,18 @@ export function paymentPatch(current, { tier, now = Date.now(), renewalMode = 'm
   };
 }
 
+/**
+ * 017Fixes — is the school's red alert on, with days still to run? Then a
+ * checkout is an early RENEWAL: whatever the plan or method, the month paid
+ * for starts when the current one ends (paymentPatch queues it). The same
+ * window as the screens' banner (billingWindow).
+ */
+export function isEarlyRenewal(sub, now = Date.now(), settings = BILLING_DEFAULTS) {
+  const w = billingWindow(sub, settings);
+  if (!w || w.countdownFrom == null || now < w.countdownFrom || now > w.endsAt) return false;
+  return paidWindow(sub, now).from > now;
+}
+
 /** 013Fixes / 20: the rollover as document fields (dates for the millis). */
 export function rolloverFields(rollover) {
   return { ...rollover, currentPeriodStart: new Date(rollover.currentPeriodStart) };
@@ -464,6 +476,9 @@ export function publicProjection(sub, settings = BILLING_DEFAULTS) {
     comp: sub.grantedBySuperadmin === true,
     currentPeriodStart: sub.currentPeriodStart ?? null,
     currentPeriodEnd: sub.currentPeriodEnd ?? null,
+    // 017Fixes: a month paid for early: when it starts, and its plan.
+    nextPeriodStart: sub.nextPeriodStart ?? null,
+    nextTier: sub.nextTier ?? null,
     graceEndsAt: sub.graceEndsAt ?? null,
     renewalMode: sub.renewalMode ?? null,
     cancelAtPeriodEnd: sub.cancelAtPeriodEnd === true,

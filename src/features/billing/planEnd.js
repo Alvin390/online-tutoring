@@ -9,7 +9,7 @@
  *   a comp (gift) plan, or none   null — nothing to say
  */
 
-const toMs = (value) => {
+export const toMs = (value) => {
   if (value == null) return null;
   if (typeof value === 'number') return value;
   if (typeof value?.toMillis === 'function') return value.toMillis();

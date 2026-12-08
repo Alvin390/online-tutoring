@@ -16,7 +16,8 @@ import { requireConsoleSignature, runSetup, maskEmail } from '../_lib/platformSe
  *          | paid { tier, months, amountKes, method, code?, note?, paidAt? }
  *          | not_started { tier }
  *
- * Writes nothing else (no sessions: owner answer 6). Refused once set up
+ * Also the school's feature switches (017Fixes; schoolFlags.js). Writes
+ * nothing else (no sessions: owner answer 6). Refused once set up
  * (409), except the same setup repeated (a retry), which answers the same.
  * Passwords are never stored, logged, audited or returned.
  */
