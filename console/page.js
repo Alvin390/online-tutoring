@@ -32,6 +32,7 @@ export function pageHtml(nonce) {
   .muted { color: var(--muted); font-size: 13px; }
   .bad { color: var(--bad); font-weight: 600; } .warn { color: var(--warn); font-weight: 600; } .ok { color: var(--ok); }
   .scroll { overflow-x: auto; }
+  .gap { margin-top: 8px; } .wide { width: 100%; box-sizing: border-box; }
   [hidden] { display: none !important; }
   .card h2 { font-size: 16px; margin-top: 0; }
   .between { justify-content: space-between; }
@@ -97,8 +98,8 @@ ${newSchoolMarkup}
         <h2 id="suspend-title">Suspend</h2>
         <p id="suspend-what"></p>
         <label class="muted" for="s-message">Message for the school's users (optional)</label>
-        <input id="s-message" maxlength="300" style="width:100%">
-        <div class="row" style="margin-top:8px"><button type="submit" id="s-go" class="danger">Suspend</button><button type="button" id="suspend-cancel" class="link">Cancel</button></div>
+        <input id="s-message" maxlength="300" class="wide">
+        <div class="row gap"><button type="submit" id="s-go" class="danger">Suspend</button><button type="button" id="suspend-cancel" class="link">Cancel</button></div>
         <p id="suspend-note" role="status"></p>
       </form>
       <form id="delete-form" class="card warnbox" hidden autocomplete="off">
@@ -114,7 +115,7 @@ ${newSchoolMarkup}
           <label>Your console password<input id="d-pass" type="password" autocomplete="current-password"></label>
         </div>
         <label id="d-pilot-row" hidden><input type="checkbox" id="d-pilot"> This is the pilot school</label>
-        <div class="row" style="margin-top:8px"><button type="submit" id="d-go" class="danger" disabled>Delete permanently</button><button type="button" id="delete-cancel" class="link">Cancel</button></div>
+        <div class="row gap"><button type="submit" id="d-go" class="danger" disabled>Delete permanently</button><button type="button" id="delete-cancel" class="link">Cancel</button></div>
         <p id="delete-note" role="status"></p>
       </form>
       <form id="logins-form" class="card" hidden autocomplete="off">
