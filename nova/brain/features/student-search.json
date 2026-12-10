@@ -1,0 +1,54 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "The search looks through every session you can see on the Students tab."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can I search by phone number?",
+      "a": "Yes. Type any part of the phone number into the search box on the Students tab."
+    },
+    {
+      "q": "Can I find who sent an M-Pesa payment?",
+      "a": "Yes. Type the M-Pesa receipt code into the search box on the Students tab."
+    }
+  ],
+  "aliases": [
+    "find a student",
+    "search for a student",
+    "look up a student",
+    "search students",
+    "find a learner"
+  ],
+  "keywords": [
+    "search",
+    "find",
+    "lookup",
+    "phone",
+    "name",
+    "receipt",
+    "students"
+  ],
+  "related": [],
+  "tours": [],
+  "uiLabels": [
+    "Search name, phone, subject or receipt…",
+    "Students"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "student-search",
+  "title": "Finding a student",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Find any student on the Students tab by typing part of their name, phone number, subject or M-Pesa receipt code into the search box.",
+  "steps": [
+    "Open the Students tab.",
+    "Type part of the name, phone number, subject or receipt code into the box that says \"Search name, phone, subject or receipt…\".",
+    "The list shows only the students that match. Clear the box to see everyone again."
+  ]
+}

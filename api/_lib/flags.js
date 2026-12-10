@@ -33,6 +33,8 @@ const DEFAULT_FLAGS = {
   'sms.enabled': false,
   // 015Fixes: one M-Pesa message, one use (see src/shared/config/flags.js).
   'payments.oneUsePerMpesa': false,
+  // 021Fixes: Nova, the in-app assistant (see src/shared/config/flags.js).
+  'nova.enabled': false,
   // 014Fixes / 08: 'student.fixNumber' removed (one switch; see src/shared/config/flags.js).
 };
 

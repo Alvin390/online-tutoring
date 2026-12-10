@@ -1,0 +1,60 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": true,
+  "rules": [
+    "A card renews by itself each month. M-Pesa does not: pay by hand each month.",
+    "Paying early adds the new month after the current one, so no days are lost.",
+    "While the account is locked, students see that classes are temporarily unavailable. Renewing restores everything at once."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Will I lose my students if my account is locked?",
+      "a": "No. None of your data is touched, and renewing restores everything at once."
+    },
+    {
+      "q": "Does M-Pesa renew automatically?",
+      "a": "No. With M-Pesa you renew by hand each month. A card renews by itself."
+    }
+  ],
+  "aliases": [
+    "renew",
+    "renew subscription",
+    "pay for the app",
+    "pay subscription",
+    "account locked",
+    "unlock my account"
+  ],
+  "keywords": [
+    "renew",
+    "subscription",
+    "billing",
+    "locked",
+    "paystack",
+    "card",
+    "mpesa"
+  ],
+  "related": [],
+  "tours": [],
+  "uiLabels": [
+    "Billing",
+    "How would you like to pay?",
+    "Choose a plan",
+    "Your account is locked"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "billing-renew",
+  "title": "Renewing your subscription",
+  "tab": "billing",
+  "route": "/billing",
+  "summary": "Renew your plan on the Billing page, by card or M-Pesa, through Paystack's secure page. Paying before the month ends loses no days.",
+  "steps": [
+    "Open the account menu and press Billing.",
+    "Under \"How would you like to pay?\", choose Card or M-Pesa.",
+    "Under \"Choose a plan\", press Renew on your plan.",
+    "Finish the payment on Paystack's secure page."
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Only Zoom and Google Meet links that start with https are accepted.",
+    "Students waiting for approval, rejected or blocked do not get the link."
+  ],
+  "limits": [],
+  "errors": [
+    {
+      "symptom": "A yellow note says a session has no class link yet.",
+      "fix": "Add that session's link under Class links on the Setup tab before sharing its registration link."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Where do students find the class link?",
+      "a": "Approved students who are not blocked get it when they check in on their session page."
+    },
+    {
+      "q": "Can I change the link?",
+      "a": "Yes. Paste the new link and press Update Link. Students get the new one from then on."
+    }
+  ],
+  "aliases": [
+    "zoom link",
+    "meet link",
+    "google meet link",
+    "class link",
+    "meeting link",
+    "link for class"
+  ],
+  "keywords": [
+    "link",
+    "zoom",
+    "meet",
+    "url",
+    "class",
+    "setup"
+  ],
+  "related": [],
+  "tours": [],
+  "uiLabels": [
+    "Class links",
+    "Paste a Zoom or Google Meet link",
+    "Hidden sessions"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "class-link",
+  "title": "Setting the class link",
+  "tab": "setup",
+  "route": "/dashboard/setup",
+  "summary": "Each session has one class link, from Zoom or Google Meet. Approved students who are not blocked get it on their session page when they check in.",
+  "steps": [
+    "Open the Setup tab.",
+    "Find Class links and the session you want.",
+    "Paste the Zoom or Google Meet link into the box that says \"Paste a Zoom or Google Meet link\".",
+    "Press Add Link (or Update Link if one is already there)."
+  ]
+}

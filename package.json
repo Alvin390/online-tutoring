@@ -17,6 +17,7 @@
     "cf:secrets": "node scripts/pushSecrets.js",
     "lint": "eslint src console --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "format": "prettier --write \"src/**/*.{js,jsx,css,scss}\"",
+    "nova:index": "node scripts/nova/buildIndex.mjs",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:all": "vitest run",

@@ -36,6 +36,10 @@ export const FEATURE_KEYS = [
   'whatsappOneToOne',
   'whatsappCampaigns',
   'mpesaStk',
+  // 021Fixes / 01: Nova, the in-app assistant. Explain / Show / Do.
+  'nova',
+  'novaShow',
+  'novaDo',
 ];
 
 /** Every included limit a plan carries (whole numbers, 0 or more). */
@@ -71,6 +75,11 @@ const FEATURE_PLANS = {
   // 013Fixes / 06: retired — on no plan (owner). WhatsApp is one person at a time.
   whatsappCampaigns: ALL(false),
   mpesaStk: GOLD_ONLY,
+  // 021Fixes (owner): Nova answers on every plan, shows the way on Silver and
+  // up, and does tasks (after the teacher confirms) on Gold.
+  nova: ALL(true),
+  novaShow: SILVER_UP,
+  novaDo: GOLD_ONLY,
 };
 
 const PLAN_LIMITS = {
