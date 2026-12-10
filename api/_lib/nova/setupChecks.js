@@ -11,10 +11,13 @@ const data = async (db, path) => {
 };
 
 export const SETUP_CHECKS = Object.freeze({
-  /** SMS goes out under the school's name, set on Messages → SMS. */
-  smsSchoolName: async (db) => String((await data(db, 'config/smsSetup'))?.schoolName ?? '').trim().length > 0,
-  /** Balances need at least one fee amount (Fees → fee settings). */
-  feeConfig: async (db) => Object.values((await data(db, 'fees/config'))?.defaultFeeByClass ?? {}).some((v) => Number(v) > 0),
+  /**
+   * SMS is unlocked: the school name saved and a test SMS sent from Messages →
+   * SMS (api/messages/sms.js `unlockedAt`). 021Fixes / 03: there is no fee
+   * amount check, because no screen sets fee amounts; a check must always be
+   * one the teacher can complete.
+   */
+  smsReady: async (db) => Boolean((await data(db, 'config/smsSetup'))?.unlockedAt),
   /** Pay now needs M-Pesa switched on for the school (test or live). */
   mpesaLive: async (db) => modeOf(await readMpesaStatus(db)) !== 'off',
 });

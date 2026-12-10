@@ -1,0 +1,52 @@
+{
+  "planFeature": "bulkSms",
+  "flags": [
+    "sms.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Delivery is checked every minute for 30 minutes after sending.",
+    "A message that was not delivered is usually a phone that is off or a wrong number."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Did my SMS reach the parents?",
+      "a": "Open Sent messages on the Messages tab and press the message to see each parent's delivery."
+    }
+  ],
+  "aliases": [
+    "sms delivered",
+    "did my message go",
+    "sent sms",
+    "delivery report",
+    "message history"
+  ],
+  "keywords": [
+    "delivered",
+    "delivery",
+    "history",
+    "sent",
+    "failed"
+  ],
+  "related": [
+    "sms-send"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Sent messages",
+    "See delivery"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "sms-history",
+  "title": "Sent messages and delivery",
+  "tab": "whatsapp",
+  "route": "/dashboard/whatsapp",
+  "summary": "Every SMS you send is listed under Sent messages, with who it went to and whether it was delivered.",
+  "steps": [
+    "Open the Messages tab and press Sent messages.",
+    "Press a message, or See delivery right after sending, to see each parent and their delivery."
+  ]
+}

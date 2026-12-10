@@ -1,0 +1,78 @@
+{
+  "planFeature": "bulkSms",
+  "flags": [
+    "sms.enabled"
+  ],
+  "setup": [
+    "smsReady"
+  ],
+  "billing": false,
+  "rules": [
+    "One SMS unit carries 168 plain characters, and a message can be at most two units.",
+    "Emoji can't be sent by SMS; curly quotes and long dashes are changed to plain ones.",
+    "Parents who asked not to get messages, and students not yet approved, are left out.",
+    "Silver sends to all students. Choosing a session, a class, students or staff is Gold."
+  ],
+  "limits": [],
+  "errors": [
+    {
+      "symptom": "Not enough SMS units. Contact us for more.",
+      "fix": "Your units for this period are used up. Ask through Help & feedback for more."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "How many parents can I message at once?",
+      "a": "All of them: choose All students under Send to."
+    },
+    {
+      "q": "Can I put each student's balance in the SMS?",
+      "a": "Yes. Tap Fee balance while writing, or start from the Fee reminder message."
+    }
+  ],
+  "aliases": [
+    "send sms",
+    "message parents",
+    "bulk sms",
+    "text all parents",
+    "send a text",
+    "fee reminder sms",
+    "class reminder"
+  ],
+  "keywords": [
+    "sms",
+    "text",
+    "message",
+    "parents",
+    "send",
+    "bulk",
+    "units"
+  ],
+  "related": [
+    "sms-choose",
+    "sms-history",
+    "sms-setup",
+    "whatsapp-one"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Write a message",
+    "Send to",
+    "All students",
+    "Start from:",
+    "Stop sending"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "sms-send",
+  "title": "Sending an SMS to parents",
+  "tab": "whatsapp",
+  "route": "/dashboard/whatsapp",
+  "summary": "Send an SMS to every parent from the Messages tab. Start from a ready message or write your own, add details that change for each parent, check the cost in SMS units, then send.",
+  "steps": [
+    "Open the Messages tab and press Write a message.",
+    "Choose SMS under Send by.",
+    "Under Send to, choose All students.",
+    "Pick a message under Start from:, or type your own. Tap a detail button (Student name, Class, Fee balance and so on) to add it.",
+    "Check the units it will use, then send. To stop part way, press Stop sending."
+  ]
+}

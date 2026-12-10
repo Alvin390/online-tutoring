@@ -1,0 +1,56 @@
+{
+  "planFeature": "invoices",
+  "flags": [
+    "fees.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "There is no PDF invoice and no invoice sent to parents.",
+    "Invoicing every student at once is not available yet."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can I send an invoice to a parent?",
+      "a": "Not as a document. Send a Fee reminder from the Messages tab: it can include their balance."
+    },
+    {
+      "q": "Can I print an invoice?",
+      "a": "No, there are no PDF invoices yet. You can suggest it in Help & feedback."
+    }
+  ],
+  "aliases": [
+    "invoice",
+    "send invoice",
+    "print invoice",
+    "bill a parent",
+    "pdf invoice"
+  ],
+  "keywords": [
+    "invoice",
+    "bill",
+    "statement"
+  ],
+  "related": [
+    "fees-setup",
+    "sms-send"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Payments you record and invoices you generate will appear here.",
+    "Statement"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "invoices",
+  "title": "Invoices",
+  "tab": "fees",
+  "route": "/dashboard/fees",
+  "summary": "An Invoice in a student's Statement is a charge, added when you block them with Add a new charge. There are no PDF invoices, and nothing is sent to parents.",
+  "steps": [
+    "Press the student's row on the Students tab and open Fees to see their Statement.",
+    "Each charge shows as Invoice, each payment as Payment.",
+    "To send a parent their balance, use a Fee reminder message on the Messages tab."
+  ]
+}

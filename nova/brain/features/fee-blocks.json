@@ -1,0 +1,66 @@
+{
+  "planFeature": "feeBlocks",
+  "flags": [
+    "fees.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "The block lifts by itself only when the balance reaches zero. A part payment keeps the block.",
+    "Students owing nothing are skipped when you block for what they owe.",
+    "You can always unblock by hand with Cancel Block.",
+    "Nothing blocks students automatically; every block is one you make or schedule."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "The student paid part. Why are they still blocked?",
+      "a": "A fee block lifts only when the whole balance is paid. Unblock them by hand with Cancel Block if you want to let them in."
+    },
+    {
+      "q": "Will students be blocked automatically when fees are late?",
+      "a": "No. Only blocks you make or schedule happen."
+    }
+  ],
+  "aliases": [
+    "block for fees",
+    "block defaulters",
+    "block those who have not paid",
+    "unpaid fees",
+    "block for what they owe",
+    "still blocked after paying"
+  ],
+  "keywords": [
+    "block",
+    "unpaid",
+    "owe",
+    "fees",
+    "defaulter",
+    "charge"
+  ],
+  "related": [
+    "blocking",
+    "scheduled-blocks",
+    "receipts"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Block for what they owe",
+    "Add a new charge",
+    "Unpaid fees",
+    "Account Blocked"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "fee-blocks",
+  "title": "Blocking for unpaid fees",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Block a student for unpaid fees and they can't join class until they pay. When their payment clears the whole balance, the block lifts by itself.",
+  "steps": [
+    "Tick the students on the Students tab (the Owes fees filter helps) and press Block selected.",
+    "Under Why?, choose Unpaid fees.",
+    "Choose Block for what they owe to use their current balance, or Add a new charge to charge an amount now.",
+    "Confirm. The student sees Account Blocked with the amount to pay."
+  ]
+}

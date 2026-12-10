@@ -25,6 +25,10 @@
     {
       "q": "Why were some students skipped?",
       "a": "Students waiting for approval and those already blocked are skipped. The message after blocking says how many."
+    },
+    {
+      "q": "A blocked student sent an M-Pesa message. How do I let them in?",
+      "a": "Press Approve on their row. With fee tracking on you also choose Complete payment or Partial payment."
     }
   ],
   "aliases": [

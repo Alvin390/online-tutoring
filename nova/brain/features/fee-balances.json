@@ -1,0 +1,71 @@
+{
+  "planFeature": "fees",
+  "flags": [
+    "fees.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "A balance is charges minus payments. Above zero means they owe.",
+    "Partial payment means their receipt was approved for part of what they owed, and the rest is still owing.",
+    "The Owes fees and Partial payment filters on the Students tab show the same students.",
+    "The figures cover every session; each line is one session."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "How do I see who has not paid?",
+      "a": "On the Fees tab press See who owes →, or use the Owes fees filter on the Students tab."
+    },
+    {
+      "q": "Where is one student's balance?",
+      "a": "Press their row on the Students tab and open Fees. Current balance is at the top."
+    }
+  ],
+  "aliases": [
+    "who owes",
+    "who has not paid",
+    "fee balance",
+    "arrears",
+    "outstanding fees",
+    "money collected",
+    "defaulters",
+    "partial payers"
+  ],
+  "keywords": [
+    "balance",
+    "owe",
+    "outstanding",
+    "arrears",
+    "collected",
+    "overdue",
+    "fees",
+    "partial"
+  ],
+  "related": [
+    "record-payment",
+    "receipts",
+    "fee-blocks"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Collected this month",
+    "Total outstanding",
+    "Overdue students",
+    "See who owes →",
+    "See partial payers →",
+    "Current balance"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "fee-balances",
+  "title": "Fee balances and the Fees tab",
+  "tab": "fees",
+  "route": "/dashboard/fees",
+  "summary": "The Fees tab shows money for each session: Collected this month, Total outstanding and Overdue students. A student's own balance is in their details, under Fees.",
+  "steps": [
+    "Open the Fees tab to see the figures for each session.",
+    "Press See who owes → to list every student with a balance, or See partial payers → for those who paid part.",
+    "To see one student's balance and history, press their row on the Students tab and open Fees in their details."
+  ]
+}

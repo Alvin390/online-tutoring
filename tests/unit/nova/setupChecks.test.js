@@ -8,23 +8,25 @@ const fakeDb = (docs) => ({
 });
 
 describe('setup checks', () => {
-  it('SMS needs a school name', async () => {
-    expect(await SETUP_CHECKS.smsSchoolName(fakeDb({ 'config/smsSetup': { schoolName: 'Bright Stars' } }))).toBe(true);
-    expect(await SETUP_CHECKS.smsSchoolName(fakeDb({ 'config/smsSetup': { schoolName: '' } }))).toBe(false);
-    expect(await SETUP_CHECKS.smsSchoolName(fakeDb({}))).toBe(false);
+  // 021Fixes / 03: SMS stays locked until the school name is saved AND a test
+  // SMS reached the teacher (api/messages/sms.js `unlockedAt`). A name alone
+  // is not set up: the teacher still can't send.
+  it('SMS is set up only once it is unlocked', async () => {
+    expect(await SETUP_CHECKS.smsReady(fakeDb({ 'config/smsSetup': { schoolName: 'Bright Stars', unlockedAt: '2026-12-01T08:00:00Z' } }))).toBe(true);
+    expect(await SETUP_CHECKS.smsReady(fakeDb({ 'config/smsSetup': { schoolName: 'Bright Stars' } }))).toBe(false);
+    expect(await SETUP_CHECKS.smsReady(fakeDb({}))).toBe(false);
   });
-  it('fees need at least one fee amount', async () => {
-    expect(await SETUP_CHECKS.feeConfig(fakeDb({ 'fees/config': { defaultFeeByClass: { 'Form 1': 1500 } } }))).toBe(true);
-    expect(await SETUP_CHECKS.feeConfig(fakeDb({ 'fees/config': { defaultFeeByClass: {} } }))).toBe(false);
-    expect(await SETUP_CHECKS.feeConfig(fakeDb({}))).toBe(false);
+  // No screen sets fee amounts, so Nova must never ask a teacher to.
+  it('has no check a teacher cannot complete from a screen', () => {
+    expect(Object.keys(SETUP_CHECKS).sort()).toEqual(['mpesaLive', 'smsReady']);
   });
   it('runs only the checks a note names, one read each', async () => {
-    const db = fakeDb({ 'config/smsSetup': { schoolName: 'X' } });
-    expect(await runSetupChecks(db, ['smsSchoolName'])).toEqual({ smsSchoolName: true });
+    const db = fakeDb({ 'config/smsSetup': { schoolName: 'X', unlockedAt: 'x' } });
+    expect(await runSetupChecks(db, ['smsReady'])).toEqual({ smsReady: true });
     expect(db.reads).toEqual(['config/smsSetup']);
   });
   it('a failing read counts as set up, so Nova never blames the school for its own error', async () => {
     const broken = { doc: () => ({ get: async () => { throw new Error('down'); } }) };
-    expect(await runSetupChecks(broken, ['feeConfig'])).toEqual({ feeConfig: true });
+    expect(await runSetupChecks(broken, ['smsReady'])).toEqual({ smsReady: true });
   });
 });

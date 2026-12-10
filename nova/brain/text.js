@@ -18,6 +18,9 @@ export function rawTokens(text) {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    // "can't" and "can’t" become "cant", so a contraction is one word, as
+    // teachers type it either way (021Fixes / 03).
+    .replace(/([a-z])['\u2019]t\b/g, '$1t')
     .replace(/[^a-z0-9]+/g, ' ')
     .split(' ')
     .filter(Boolean);
@@ -92,4 +95,6 @@ export function editDistance(a, b, max) {
 }
 
 /** How far a misspelling may be from a known word, by its length. */
-export const maxTypos = (len) => (len < 4 ? 0 : len <= 5 ? 1 : len <= 9 ? 2 : 3);
+// 021Fixes / 03: words of 4 letters or fewer are never corrected ("good" is
+// not "gold"), and 6–7 letters allow one typo ("weather" is not "teacher").
+export const maxTypos = (len) => (len <= 4 ? 0 : len <= 7 ? 1 : len <= 10 ? 2 : 3);

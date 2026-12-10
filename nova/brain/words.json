@@ -148,6 +148,90 @@
       "pays",
       "payment",
       "payments"
+    ],
+    "balance": [
+      "arrears",
+      "deni",
+      "owing",
+      "owes",
+      "owe",
+      "outstanding",
+      "debt"
+    ],
+    "receipt": [
+      "receipts",
+      "confirmation"
+    ],
+    "sms": [
+      "text",
+      "texts",
+      "jumbe"
+    ],
+    "calendar": [
+      "ratiba",
+      "calender"
+    ],
+    "invoice": [
+      "invoices",
+      "bill",
+      "bills"
+    ],
+    "upgrade": [
+      "upgrading",
+      "upgraded"
+    ],
+    "downgrade": [
+      "downgrading",
+      "downgraded"
+    ],
+    "cancel": [
+      "cancelling",
+      "canceling",
+      "cancelled",
+      "canceled"
+    ],
+    "bug": [
+      "bugs",
+      "broken",
+      "error",
+      "glitch",
+      "issue"
+    ],
+    "whatsapp": [
+      "wa",
+      "watsap",
+      "whatsap"
+    ],
+    "parent": [
+      "parents",
+      "mzazi",
+      "wazazi",
+      "guardian",
+      "guardians"
+    ],
+    "plan": [
+      "package",
+      "packages",
+      "plans",
+      "tier"
+    ],
+    "event": [
+      "events"
+    ],
+    "cannot": [
+      "cant",
+      "unable",
+      "wont",
+      "doesnt",
+      "isnt",
+      "didnt",
+      "couldnt"
+    ],
+    "part": [
+      "half",
+      "partial",
+      "partly",
+      "partially"
     ]
   },
   "swahili": {
@@ -216,7 +300,21 @@
     "vipindi": "session",
     "pakua": "download",
     "chapisha": "print",
-    "orodha": "list"
+    "orodha": "list",
+    "ada": "fee",
+    "karo": "fee",
+    "amelipa": "paid",
+    "wamelipa": "paid",
+    "hawajalipa": "unpaid",
+    "tuma": "send",
+    "kutuma": "send",
+    "ujumbe": "sms",
+    "barua": "message",
+    "kalenda": "calendar",
+    "tarehe": "date",
+    "likizo": "holiday",
+    "jisajili": "register",
+    "lipia": "pay"
   },
   "stop": [
     "a",

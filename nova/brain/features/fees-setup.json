@@ -1,0 +1,62 @@
+{
+  "planFeature": "fees",
+  "flags": [
+    "fees.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Amounts are whole shillings.",
+    "Staff are never charged.",
+    "A fee amount per class, set once for every month, is not available yet. You can suggest it in Help & feedback."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "How do I set the fee for each class?",
+      "a": "There is no screen for that yet. Add a charge when you block for unpaid fees, or suggest it in Help & feedback."
+    },
+    {
+      "q": "How do I charge a student without blocking them?",
+      "a": "There is no way to add a charge on its own yet. A charge is added together with a fee block."
+    }
+  ],
+  "aliases": [
+    "set fees",
+    "fee amount",
+    "fee per class",
+    "monthly fee",
+    "charge a student",
+    "add a charge",
+    "how much students pay"
+  ],
+  "keywords": [
+    "fee",
+    "charge",
+    "amount",
+    "monthly",
+    "set"
+  ],
+  "related": [
+    "fee-blocks",
+    "fee-balances",
+    "record-payment"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Add a new charge",
+    "Unpaid fees"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "fees-setup",
+  "title": "How charges get onto a student's fees",
+  "tab": "fees",
+  "route": "/dashboard/fees",
+  "summary": "There is no screen yet to set a monthly fee for each class. A charge is added when you block a student for unpaid fees with Add a new charge, and payments come from approved M-Pesa messages or Record payment.",
+  "steps": [
+    "To charge a student, tick them on the Students tab and press Block selected (or the Block student button on their row).",
+    "Under Why?, choose Unpaid fees, then Add a new charge and type the amount.",
+    "The charge shows in their Fees tab as an Invoice, and their balance goes up by that amount."
+  ]
+}

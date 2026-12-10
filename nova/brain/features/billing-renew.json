@@ -6,6 +6,7 @@
   "rules": [
     "A card renews by itself each month. M-Pesa does not: pay by hand each month.",
     "Paying early adds the new month after the current one, so no days are lost.",
+    "If the period ends unpaid, a short grace period follows, then the account is locked.",
     "While the account is locked, students see that classes are temporarily unavailable. Renewing restores everything at once."
   ],
   "limits": [],
@@ -26,7 +27,11 @@
     "pay for the app",
     "pay subscription",
     "account locked",
-    "unlock my account"
+    "unlock my account",
+    "my account is locked",
+    "grace period",
+    "pay for the system",
+    "renew by mpesa"
   ],
   "keywords": [
     "renew",
@@ -38,25 +43,27 @@
     "mpesa"
   ],
   "related": [
+    "billing-change-plan",
     "usage-limits"
   ],
   "tours": [],
   "uiLabels": [
     "Billing",
     "How would you like to pay?",
-    "Choose a plan",
-    "Your account is locked"
+    "Your account is locked",
+    "Renew now",
+    "Payment received. Thank you!"
   ],
   "verifiedAt": "e33c918",
   "id": "billing-renew",
-  "title": "Renewing your subscription",
+  "title": "Renewing your plan",
   "tab": "billing",
   "route": "/billing",
-  "summary": "Renew your plan on the Billing page, by card or M-Pesa, through Paystack's secure page. Paying before the month ends loses no days.",
+  "summary": "Renew on the Billing page by card or M-Pesa. A card renews by itself each month; M-Pesa is paid by hand. Near the end of your period a red reminder with Renew now appears.",
   "steps": [
-    "Open the account menu and press Billing.",
-    "Under \"How would you like to pay?\", choose Card or M-Pesa.",
-    "Under \"Choose a plan\", press Renew on your plan.",
-    "Finish the payment on Paystack's secure page."
+    "Open Billing from the account menu, or press Renew now on the reminder.",
+    "Under How would you like to pay?, choose Card or M-Pesa.",
+    "Press your plan. Paystack's secure page opens for the card or M-Pesa details.",
+    "When it's done you see Payment received. Thank you!"
   ]
 }

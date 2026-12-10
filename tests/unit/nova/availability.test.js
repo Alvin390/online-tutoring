@@ -35,4 +35,15 @@ describe('featureAvailability', () => {
     const bronzeWithFees = { ...DEFAULT_PLANS.bronze, features: { ...DEFAULT_PLANS.bronze.features, fees: true } };
     expect(featureAvailability(fees, { plan: bronzeWithFees, flags: {}, setup: {}, isLocked: false })).toBe('available');
   });
+  // 021Fixes / 03 (plan truth): Pay now is Gold, behind payments.daraja, and
+  // needs the school's M-Pesa set up.
+  it('Pay now: needs setup on Gold with no M-Pesa, and a higher plan on Silver', async () => {
+    const { loadNotes } = await import('../../../nova/brain/load.node.js');
+    const note = loadNotes().find((n) => n.id === 'mpesa-pay-now');
+    const flags = { 'payments.daraja': true };
+    expect(featureAvailability(note, ctx('gold', { flags, setup: { mpesaLive: false } }))).toBe('needs_setup');
+    expect(featureAvailability(note, ctx('silver', { flags, setup: { mpesaLive: false } }))).toBe('locked_plan');
+    expect(featureAvailability(note, ctx('gold', { flags, setup: { mpesaLive: true } }))).toBe('available');
+    expect(featureAvailability(note, ctx('gold', { flags: {}, setup: { mpesaLive: true } }))).toBe('switched_off');
+  });
 });
