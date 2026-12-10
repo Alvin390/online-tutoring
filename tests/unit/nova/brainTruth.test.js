@@ -21,7 +21,7 @@ function jsxSources(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) jsxSources(p, out);
-    else if (name.endsWith('.jsx')) out.push(readFileSync(p, 'utf8'));
+    else if (/\.(jsx|js)$/.test(name)) out.push(readFileSync(p, 'utf8'));
   }
   return out;
 }
@@ -29,6 +29,7 @@ const screens = jsxSources(fileURLToPath(new URL('../../../src', import.meta.url
 const text = (n) => [n.title, n.summary, ...n.steps, ...n.rules, ...n.limits, ...n.errors.flatMap((e) => [e.symptom, e.fix]), ...n.faqs.flatMap((f) => [f.q, f.a])].join('\n');
 
 describe('Nova notes match the app', () => {
+  // Labels live in .jsx and in small .js word lists (e.g. STATUS_LABELS).
   it('quotes only labels that are on a screen', () => {
     for (const n of notes) for (const label of n.uiLabels) expect(screens.includes(label), `${n.id}: "${label}"`).toBe(true);
   });

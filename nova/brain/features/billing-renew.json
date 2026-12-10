@@ -37,7 +37,9 @@
     "card",
     "mpesa"
   ],
-  "related": [],
+  "related": [
+    "usage-limits"
+  ],
   "tours": [],
   "uiLabels": [
     "Billing",

@@ -1,0 +1,79 @@
+{
+  "planFeature": "basicBlocks",
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "A blocked student sees Account Blocked with your reason when they check in, and can paste an M-Pesa message for you to approve.",
+    "In a block of several students, those waiting for approval and those already blocked are skipped, and the message says how many.",
+    "A block of several students can be undone for 30 minutes from Recent actions.",
+    "Blocking for unpaid fees records the amount owed. It needs fee tracking on and the Silver plan or higher.",
+    "Paying the whole balance lifts a fee block by itself. A part payment keeps the block.",
+    "Staff are never blocked."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can I undo a block?",
+      "a": "For 30 minutes after blocking several students, open Recent actions and press Undo. Otherwise, unblock them."
+    },
+    {
+      "q": "What does a blocked student see?",
+      "a": "Account Blocked, with your reason, and a box to paste their M-Pesa payment message for you to approve."
+    },
+    {
+      "q": "Why were some students skipped?",
+      "a": "Students waiting for approval and those already blocked are skipped. The message after blocking says how many."
+    }
+  ],
+  "aliases": [
+    "kick out",
+    "remove from class",
+    "stop a student joining",
+    "block student",
+    "unblock student",
+    "lock a student out",
+    "ban a student",
+    "undo block",
+    "block those who have not paid",
+    "block for unpaid fees"
+  ],
+  "keywords": [
+    "block",
+    "unblock",
+    "blocked",
+    "undo",
+    "reason",
+    "kick",
+    "unpaid",
+    "owing"
+  ],
+  "related": [
+    "scheduled-blocks",
+    "approvals"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Block selected",
+    "Unblock selected",
+    "Cancel Block",
+    "Why?",
+    "Another reason",
+    "Recent actions",
+    "Account Blocked"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "blocking",
+  "title": "Blocking and unblocking students",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "A blocked student cannot join class until you unblock them. Block one student from their row, or tick several and press Block selected.",
+  "steps": [
+    "Open the Students tab.",
+    "Press the Block student button on the student's row, or tick several students and press Block selected in the bar that appears.",
+    "Under Why?, choose Unpaid fees or Another reason, and give the reason.",
+    "Press Block to confirm.",
+    "To unblock one student, open their row and press Cancel Block. To unblock several, press the Blocked filter, tick them and press Unblock selected."
+  ]
+}

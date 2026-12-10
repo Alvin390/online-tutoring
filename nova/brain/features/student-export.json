@@ -1,0 +1,50 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "The PDF lists the students matching the current search and filters."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can I print the class list?",
+      "a": "Yes. Filter the Students tab to that class, press Export to PDF and print the PDF."
+    }
+  ],
+  "aliases": [
+    "export students",
+    "download student list",
+    "print student list",
+    "class list",
+    "pdf of students"
+  ],
+  "keywords": [
+    "export",
+    "pdf",
+    "download",
+    "print",
+    "list"
+  ],
+  "related": [
+    "student-search"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Export to PDF"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "student-export",
+  "title": "Exporting the student list to PDF",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Download the student list as a PDF. It holds the students shown right now, so filter or search first to export just a class or a group.",
+  "steps": [
+    "Open the Students tab.",
+    "Search or filter the list to the students you want (or leave it as it is for everyone).",
+    "Press Export to PDF.",
+    "The PDF downloads, with the filters you used written at the top."
+  ]
+}

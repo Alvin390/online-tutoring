@@ -5,7 +5,8 @@
   "billing": false,
   "rules": [
     "Only Zoom and Google Meet links that start with https are accepted.",
-    "Students waiting for approval, rejected or blocked do not get the link."
+    "Students waiting for approval, rejected or blocked do not get the link.",
+    "The link is never shown on the public pages, only to checked-in students."
   ],
   "limits": [],
   "errors": [
@@ -40,12 +41,14 @@
     "class",
     "setup"
   ],
-  "related": [],
+  "related": [
+    "registration",
+    "sessions-classes"
+  ],
   "tours": [],
   "uiLabels": [
     "Class links",
-    "Paste a Zoom or Google Meet link",
-    "Hidden sessions"
+    "Paste a Zoom or Google Meet link"
   ],
   "verifiedAt": "e33c918",
   "id": "class-link",

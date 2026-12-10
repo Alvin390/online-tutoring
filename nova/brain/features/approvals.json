@@ -1,0 +1,69 @@
+{
+  "planFeature": null,
+  "flags": [
+    "registration.requireApproval"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Approve all skips registrations held as possible duplicates.",
+    "A rejected student sees your reason and can correct and resubmit.",
+    "The tab's title shows how many are waiting, and a banner appears before class with its own approve-all.",
+    "If students are still waiting before a class, a reminder email goes out 60 and 15 minutes before it starts."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "What happens when I reject someone?",
+      "a": "They see Your registration needs another look with your reason, and can correct and resubmit."
+    },
+    {
+      "q": "Can I approve everyone at once?",
+      "a": "Yes. On the Approvals tab press Approve all, then Yes, approve all."
+    }
+  ],
+  "aliases": [
+    "approve students",
+    "new students",
+    "pending students",
+    "waiting students",
+    "accept registration",
+    "reject registration",
+    "decline student"
+  ],
+  "keywords": [
+    "approve",
+    "approval",
+    "pending",
+    "waiting",
+    "reject",
+    "decline",
+    "new"
+  ],
+  "related": [
+    "registration",
+    "duplicates",
+    "preclass-reminders"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Approvals",
+    "Waiting for approval",
+    "Nobody is waiting.",
+    "Yes, approve all",
+    "Send rejection"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "approvals",
+  "title": "Approving new students",
+  "tab": "approvals",
+  "route": "/dashboard/approvals",
+  "summary": "New registrations wait in the Approvals tab until you approve or reject them. Only approved students can join class.",
+  "steps": [
+    "Open the Approvals tab. The list shows everyone waiting for approval.",
+    "Check the payment message and details, then press Approve.",
+    "To refuse, press Reject, type why (the student sees it) and press Send rejection.",
+    "To approve everyone in the list, press Approve all, then Yes, approve all."
+  ]
+}

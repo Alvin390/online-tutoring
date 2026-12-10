@@ -1,0 +1,62 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Every login sees and can manage everything in the school.",
+    "When every login is in use, no more can be added until one is removed.",
+    "A login is not the same as a teacher registered as staff: staff join class, logins manage the dashboard."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can my assistant have their own login?",
+      "a": "Yes. On the Setup tab, under Dashboard logins, press Add a login."
+    },
+    {
+      "q": "Why can't I add another login?",
+      "a": "Every login your plan includes is in use. Remove one, or ask for more logins."
+    }
+  ],
+  "aliases": [
+    "add a teacher login",
+    "give my assistant access",
+    "new user",
+    "add staff account",
+    "remove a login",
+    "password for staff"
+  ],
+  "keywords": [
+    "login",
+    "logins",
+    "account",
+    "user",
+    "password",
+    "access"
+  ],
+  "related": [
+    "staff-attendees",
+    "usage-limits"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Dashboard logins",
+    "Add a login",
+    "Password (12+ characters)",
+    "Remove login"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "staff-logins",
+  "title": "Dashboard logins for your staff",
+  "tab": "setup",
+  "route": "/dashboard/setup",
+  "summary": "Give each teacher or assistant their own login to this dashboard. How many logins you can have depends on your plan.",
+  "steps": [
+    "Open the Setup tab and find Dashboard logins.",
+    "Press Add a login.",
+    "Enter their Name, Email and a password of 12 or more characters, then press Add login.",
+    "To take a login away, press Remove, then Remove login."
+  ]
+}

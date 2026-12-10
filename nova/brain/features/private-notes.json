@@ -1,0 +1,61 @@
+{
+  "planFeature": "notes",
+  "flags": [
+    "notes.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Students and parents never see notes.",
+    "Every dashboard login can see the notes.",
+    "A deleted note is kept for 30 days and can be restored."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can parents see my notes?",
+      "a": "No. Notes are never shown to students or parents."
+    },
+    {
+      "q": "I deleted a note by mistake.",
+      "a": "Open the student's Notes tab and press Restore. Deleted notes can be restored for 30 days."
+    }
+  ],
+  "aliases": [
+    "write a note",
+    "add a comment",
+    "student notes",
+    "remarks on a student",
+    "private comment"
+  ],
+  "keywords": [
+    "note",
+    "notes",
+    "comment",
+    "remark",
+    "tag",
+    "restore"
+  ],
+  "related": [
+    "student-details"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Notes are private to you and are never shown to students or parents.",
+    "No notes yet",
+    "Restore"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "private-notes",
+  "title": "Private notes on a student",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Write notes on a student for your staff only. Students and parents never see them.",
+  "steps": [
+    "Open the Students tab and press the student's row.",
+    "Open the Notes tab in their details.",
+    "Type the note, add a tag if you like, and press Save.",
+    "To change or remove a note, use Edit or Delete. A deleted note can be restored for 30 days with Restore."
+  ]
+}

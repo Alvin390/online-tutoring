@@ -59,12 +59,26 @@ export function buildIndex(notes, words) {
     terms[term] = postings;
   }
 
+  // 021Fixes / 02: an alias of two or more index words is also kept whole, so
+  // a question holding all of them lifts its note (retrieve.js ALIAS_BONUS),
+  // the same way a learned wording does.
+  const phrases = [];
+  notes.forEach((note, i) => {
+    const seen = new Set();
+    for (const alias of note.aliases) {
+      const tokens = [...new Set(normalizeWith(alias, words))];
+      const key = [...tokens].sort().join(' ');
+      if (tokens.length >= 2 && !seen.has(key)) { seen.add(key); phrases.push([i, tokens]); }
+    }
+  });
+
   const maps = wordMaps(words);
   return {
     v: 1,
     ids,
     notes: Object.fromEntries(notes.map((n) => [n.id, Object.fromEntries(RUNTIME_FIELDS.map((f) => [f, n[f]]))])),
     terms,
+    phrases,
     words: { synonyms: words.synonyms, swahili: words.swahili, stop: words.stop },
     // Spellings a misspelling may be corrected to: index words plus the raw
     // synonym and Swahili words (before they are mapped).

@@ -1,0 +1,61 @@
+{
+  "planFeature": null,
+  "flags": [
+    "checkin.admissionNumbers"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Numbers are unique within a session.",
+    "Staff get numbers too, starting with S-.",
+    "Once a student checks in on a device, no other device can use their number until that class ends."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "A student says their code never came.",
+      "a": "Open Codes waiting on the Students tab and read them the code."
+    },
+    {
+      "q": "A student changed phones during class.",
+      "a": "Open their details and press Allow again."
+    }
+  ],
+  "aliases": [
+    "admission number",
+    "student number",
+    "check-in code",
+    "sms code not received",
+    "another device",
+    "allow again"
+  ],
+  "keywords": [
+    "admission",
+    "number",
+    "code",
+    "device",
+    "checkin"
+  ],
+  "related": [
+    "registration"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "No number yet",
+    "Allow again",
+    "Codes waiting"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "admission-numbers",
+  "title": "Admission numbers at check-in",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "With admission numbers on, students check in with the parent's phone and their admission number, and one number works on one device per class.",
+  "steps": [
+    "Open the student's details to see their number, or \"No number yet\" (they choose one at their next check-in).",
+    "To change it, use Change or Set number. The old number is freed.",
+    "If a student needs another device for this class, press Allow again.",
+    "If a student's SMS code doesn't arrive, open Codes waiting and read them their code."
+  ]
+}

@@ -21,6 +21,9 @@ import { rawTokens, canon, wordMaps, editDistance, maxTypos } from '../../../nov
 export const MIN_SCORE = 1.0;
 /** What a learned wording adds to its note: enough to win on its own. */
 export const LEARNED_BONUS = 4;
+// A note's own alias, whole in the question (021Fixes / 02). Smaller than a
+// learned wording: teachers proved that one; this one is our guess.
+export const ALIAS_BONUS = 2;
 
 const prepared = new WeakMap();
 function prep(index) {
@@ -74,11 +77,19 @@ export function retrieveNotes(text, { index = INDEX, learned = [], billingOnly =
     }
   }
   const have = new Set(words);
+  // Each bonus at most once per note, however many of its phrases match.
+  const aliased = new Set();
+  for (const [i, tokens] of index.phrases ?? []) {
+    if (tokens.every((t) => have.has(t))) aliased.add(index.ids[i]);
+  }
+  const learnedHit = new Set();
   for (const { phrase, noteId } of learned) {
     if (!index.notes[noteId]) continue;
     const need = rawTokens(phrase).flatMap((w) => canon(w, maps));
-    if (need.length && need.every((t) => have.has(t))) scores.set(noteId, (scores.get(noteId) ?? 0) + LEARNED_BONUS);
+    if (need.length && need.every((t) => have.has(t))) learnedHit.add(noteId);
   }
+  for (const id of aliased) scores.set(id, (scores.get(id) ?? 0) + ALIAS_BONUS);
+  for (const id of learnedHit) scores.set(id, (scores.get(id) ?? 0) + LEARNED_BONUS);
   return [...scores]
     .filter(([id, score]) => score >= min && (!billingOnly || index.notes[id].billing === true))
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
