@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createHandler } from '../_lib/handler.js';
-import { getDb, FieldValue } from '../_lib/firebaseAdmin.js';
+import { getDb, getAdminApp, FieldValue } from '../_lib/firebaseAdmin.js';
 import { z } from '../_lib/validate.js';
 import { ApiError } from '../_lib/errors.js';
 import { getFlags } from '../_lib/flags.js';
@@ -13,6 +13,7 @@ import { meaningCandidates } from '../_lib/nova/meaning.js';
 import { normalize } from '../_lib/nova/retrieve.js';
 import { TURN_CHARS } from '../_lib/nova/prompt.js';
 import { runSetupChecks } from '../_lib/nova/setupChecks.js';
+import { learnedPhrase } from '../_lib/nova/learn.js';
 
 /**
  * Nova's chat — 021Fixes / 04. Thin I/O around answerQuestion
@@ -139,6 +140,18 @@ export default createHandler({
       writes.push(db.doc(`nova/gaps/items/${key}`).set({
         count: FieldValue.increment(1), lastAt: new Date(now), sample: result.gap.sample, tab: result.gap.tab, plan: result.gap.plan, reason: result.gap.reason,
       }, { merge: true }));
+    }
+    // 08: a chip the teacher picked teaches Nova their wording for that note.
+    // Who picked it is a hash (12 hex) salted with this school's project, so
+    // the console counts different teachers without learning who they are.
+    if (body.pick && result.picked) {
+      const phrase = learnedPhrase(body.messages.at(-1).text);
+      if (phrase) {
+        const sha = (s) => createHash('sha256').update(s).digest('hex');
+        writes.push(db.doc(`nova/learning/phrases/${sha(`${phrase}|${result.picked}`).slice(0, 40)}`).set({
+          phrase, noteId: result.picked, teachers: FieldValue.arrayUnion(sha(`${user.uid}|${getAdminApp().projectId}`).slice(0, 12)), lastAt: new Date(now),
+        }, { merge: true }));
+      }
     }
     let poolEmptyUntil = millis(state.poolEmptyUntil);
     // 07: the state changes this question brings, in one write.

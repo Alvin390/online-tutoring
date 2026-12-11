@@ -183,9 +183,22 @@ describe('questions the brain has no words for', () => {
     const { ctx, calls } = setup({ meaning: () => ({ notes: [{ id: 'student-details', score: 0.55 }, { id: 'duplicates', score: 0.5 }], neurons: 0.02 }) });
     const r = await ask('the parent got a new line, the old one is on the record', ctx);
     expect(r.reply.type).toBe('clarify');
-    expect(r.reply.notes.map((n) => n.id)).toEqual(['student-details', 'duplicates']);
+    // The meaning chips first; 08 tops them up with a near keyword match.
+    expect(r.reply.notes.map((n) => n.id).slice(0, 2)).toEqual(['student-details', 'duplicates']);
+    expect(r.reply.notes.length).toBeLessThanOrEqual(3);
     expect(r).toMatchObject({ neurons: 0.02, gap: null });
     expect(calls.chat).toHaveLength(0);
+  });
+  it('tops the meaning chips up with near keyword matches (above half the bar), at most 3 (08)', async () => {
+    const { ctx } = setup({ meaning: () => ({ notes: [{ id: 'calendar-events', score: 0.5 }], neurons: 0.02 }) });
+    const r = await ask('the timetable', ctx);
+    expect(r.reply.type).toBe('clarify');
+    // "the timetable" scores under the bar: sessions-classes 4.2, calendar 3.7, scheduled-blocks 3.2.
+    expect(r.reply.notes.map((n) => n.id)).toEqual(['calendar-events', 'sessions-classes', 'scheduled-blocks']);
+  });
+  it('no meaning chips: no keyword chips either, so off-topic stays a kind redirect (08)', async () => {
+    const { ctx } = setup({ model: reply({ intent: 'off_topic', noteIds: [], reply: 'x', clarify: null }, 0.5) });
+    expect((await ask('the timetable for my bus', ctx)).reply.type).not.toBe('clarify');
   });
   it('off-topic: a kind redirect and no gap', async () => {
     const { ctx } = setup({ model: reply({ intent: 'off_topic', noteIds: [], reply: 'x', clarify: null }, 0.5) });

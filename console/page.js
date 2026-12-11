@@ -158,6 +158,10 @@ ${jobsMarkup}
       <p class="muted" id="nova-note">No figures yet: the first come in at 03:00 Nairobi.</p>
       <div class="scroll"><table aria-label="Nova by school"><thead><tr><th>School</th><th>Questions (yesterday / 7 days)</th><th>AI / written (7 days)</th><th>Neurons yesterday (% of share)</th><th>👍 / 👎 (7 days, 👎 per answer)</th><th>Didn't match</th><th>Unanswered</th></tr></thead><tbody id="nova-rows"></tbody></table></div>
       <p class="muted">A red row: 👎 on more than 1 answer in 10, over 30 or more answers. Time to look at a better model.</p>
+      <h3>Learned wordings</h3>
+      <p class="muted">Wordings 3 different teachers matched to the same answer by picking a "Did you mean…" choice. Every school uses them. Remove one that points to the wrong answer: the schools drop it at 03:00 Nairobi.</p>
+      <ul id="nova-learned"></ul>
+      <p class="muted" id="nova-conflicts"></p>
     </div>
 
     <div class="card" id="relay-card">
@@ -374,6 +378,22 @@ ${jobsMarkup}
       cell(tr, fmt(r.week.mismatch)); cell(tr, fmt(r.week.unanswered));
       body.appendChild(tr);
     }
+    const learnedList = $('nova-learned'); learnedList.textContent = '';
+    const learned = s.learned || { learnedWords: [], conflicts: [] };
+    for (const w of learned.learnedWords) {
+      const li = document.createElement('li');
+      li.appendChild(document.createTextNode('“' + w.phrase + '” → ' + w.noteId));
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Remove';
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        const r = await fetch('/api/nova', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'remove', phrase: w.phrase, noteId: w.noteId }) });
+        if (r.ok) li.remove(); else b.disabled = false;
+      });
+      li.appendChild(document.createTextNode(' ')); li.appendChild(b);
+      learnedList.appendChild(li);
+    }
+    if (!learned.learnedWords.length) { const li = document.createElement('li'); li.className = 'muted'; li.textContent = 'None yet.'; learnedList.appendChild(li); }
+    $('nova-conflicts').textContent = learned.conflicts.length ? 'Not adopted (two answers claimed them): ' + learned.conflicts.map((c) => '“' + c.phrase + '” (' + c.noteIds.join(', ') + ')').join('; ') + '.' : '';
     if (s.daysWithFigures) $('nova-note').textContent = 'The pool: ' + fmt(s.pool) + ' neurons a day, shared by package. Yesterday ' + fmt(s.yesterdayNeurons) + ' of them were used. It ran out before 6 pm on ' + s.earlyDays + ' of the last ' + s.daysWithFigures + ' days.';
   }
 

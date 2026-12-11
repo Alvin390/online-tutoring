@@ -36,7 +36,7 @@ describe('the Nova section on the page', () => {
   it('shows a row per school, red when flagged', async () => {
     const html = pageHtml('n');
     document.documentElement.innerHTML = html.slice(html.indexOf('<head>'), html.lastIndexOf('</html>'));
-    const summary = novaSummary({ days, shares, now: NOW, pool: 9000 });
+    const summary = { ...novaSummary({ days, shares, now: NOW, pool: 9000 }), learned: { learnedWords: [{ phrase: 'time', noteId: 'sessions-classes' }], conflicts: [] } };
     vi.stubGlobal('fetch', vi.fn(async (path) => {
       const body = path === '/api/registry' ? { schools: [] } : path === '/api/schools' ? { rows: [], checkedAt: 0 } : path === '/api/relay' ? { entries: [] } : path === '/api/nova' ? summary : {};
       return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -47,6 +47,8 @@ describe('the Nova section on the page', () => {
     const rows = [...document.querySelectorAll('#nova-rows tr')];
     expect(rows.map((r) => r.cells[0].textContent)).toEqual(['Hill School', 'Lake School']);
     expect(rows[1].className).toBe('bad');
+    expect([...document.querySelectorAll('#nova-learned li')].map((li) => li.firstChild.textContent)).toEqual(['“time” → sessions-classes']);
+    expect(document.querySelector('#nova-learned li button').textContent).toBe('Remove');
     expect(document.getElementById('nova-note').textContent).toMatch(/9,000 neurons a day.*Yesterday 2,800 of them were used.*ran out before 6 pm on 1 of the last 2 days/);
   });
 });

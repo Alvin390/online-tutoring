@@ -5,7 +5,7 @@ import { readRegistry, addSchool, editSchool, removeSchool, publicSchool, setSta
 import { schoolsTable } from './lib/table.js';
 import { pilotsCommit, markBehind } from './lib/builds.js';
 import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
-import { runScheduled, readNovaSummary } from './lib/novaPool.js';
+import { runScheduled, readNovaSummary, removeLearned } from './lib/novaPool.js';
 import { signedPost } from './lib/schoolCall.js';
 import { readAudit, writeAudit } from './lib/consoleAudit.js';
 import { relayWebhook, readRelayLog, RELAY_PATH } from './lib/relay.js';
@@ -429,9 +429,16 @@ async function relayLog(request, env) {
 }
 
 // 021Fixes / 07: Nova's use per school, from the nightly records.
+// 08: POST { action: 'remove', phrase, noteId } drops a learned wording.
 async function nova(request, env) {
-  if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
-  return json(200, await readNovaSummary(env));
+  if (request.method === 'GET') return json(200, await readNovaSummary(env));
+  if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
+  const { body, error } = await readJson(request);
+  if (error) return error;
+  if (body?.action !== 'remove' || typeof body.phrase !== 'string' || typeof body.noteId !== 'string' || body.phrase.length > 120 || body.noteId.length > 60) {
+    return fail(400, 'invalid_body', 'Not a valid request.');
+  }
+  return json(200, await removeLearned(env, { phrase: body.phrase, noteId: body.noteId }));
 }
 
 async function audit(request, env) {

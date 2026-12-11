@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
 import {
-  computeShares, computeLeftovers, runNovaCollect, runNovaShare, runNovaAfternoonCollect, runNovaAfternoonShare, novaAlertFor, CONSOLE_CRON, jobAt,
+  computeShares, computeLeftovers, runNovaCollect, runNovaShare, runNovaAfternoonCollect, runNovaAfternoonShare, novaAlertFor, CONSOLE_CRON, jobAt, removeLearned,
 } from '../../../console/lib/novaPool.js';
 import worker from '../../../console/worker.js';
 
@@ -108,6 +108,29 @@ describe('the night', () => {
     await runNovaShare(env, { post: b.post, now: NIGHT + 300e3, schools: many });
     expect(a.calls).toHaveLength(50);
     expect(b.calls).toHaveLength(50);
+  });
+});
+
+describe('learned wordings at night (08)', () => {
+  const ph = (phrase, noteId, teachers) => ({ phrase, noteId, teachers, lastAt: 1 });
+  it('collect adopts wordings 3 teachers taught (any schools); share sends them; a removed one stops', async () => {
+    const env = { CONSOLE_KV: fakeKv() };
+    const schools = [school('a'), school('b'), school('d')];
+    const answers = {
+      a: { collect: day('silver', { phrases: [ph('time', 'sessions-classes', ['t1', 't2'])] }), setDay: { ok: true } },
+      b: { collect: day('gold', { phrases: [ph('time', 'sessions-classes', ['t3']), ph('money', 'billing-renew', ['t4', 't5'])] }), setDay: { ok: true } },
+      d: { collect: day('gold', { demo: true, phrases: [ph('money', 'billing-renew', ['t6'])] }), setDay: { ok: true } },
+    };
+    await runNovaCollect(env, { post: poster(answers).post, now: NIGHT, schools });
+    const { post, calls } = poster(answers);
+    await runNovaShare(env, { post, now: NIGHT + 300e3, schools });
+    expect(calls[0].body.learnedWords).toEqual([{ phrase: 'time', noteId: 'sessions-classes' }]);
+
+    await removeLearned(env, { phrase: 'time', noteId: 'sessions-classes' });
+    await runNovaCollect(env, { post: poster(answers).post, now: NIGHT + 86_400_000, schools });
+    const again = poster(answers);
+    await runNovaShare(env, { post: again.post, now: NIGHT + 86_400_000 + 300e3, schools });
+    expect(again.calls[0].body.learnedWords).toEqual([]);
   });
 });
 

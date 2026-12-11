@@ -117,7 +117,10 @@ export function retrieveNotes(text, { index = INDEX, learned = [], billingOnly =
   for (const { phrase, noteId } of learned) {
     if (!index.notes[noteId]) continue;
     const need = rawTokens(phrase).flatMap((w) => canon(w, maps));
-    if (need.length && need.every((t) => have.has(t))) learnedHit.add(noteId);
+    // 08: the wording must be most of the question, not a pair of words
+    // inside a longer, different one ("the money page" learned must not take
+    // over "how do I send an SMS to every parent about the money page").
+    if (need.length && need.every((t) => have.has(t)) && new Set(need).size * 2 >= have.size) learnedHit.add(noteId);
   }
   for (const id of aliased) scores.set(id, (scores.get(id) ?? 0) + ALIAS_BONUS);
   // A learned wording is 3+ teachers choosing this note for these words: it
@@ -125,7 +128,9 @@ export function retrieveNotes(text, { index = INDEX, learned = [], billingOnly =
   // outgrown as soon as the brain grew.
   if (learnedHit.size) {
     const top = Math.max(0, ...[...scores].filter(([id]) => !learnedHit.has(id)).map(([, v]) => v));
-    for (const id of learnedHit) scores.set(id, top + LEARNED_BONUS + (scores.get(id) ?? 0));
+    // At least the bar: a wording of words the brain has never seen (top 0)
+    // must still reach its note (owner, 2026-12-10).
+    for (const id of learnedHit) scores.set(id, Math.max(min, top + LEARNED_BONUS + (scores.get(id) ?? 0)));
   }
   return [...scores]
     .filter(([id, score]) => score >= min && (!billingOnly || index.notes[id].billing === true))

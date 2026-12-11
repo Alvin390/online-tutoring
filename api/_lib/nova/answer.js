@@ -11,7 +11,7 @@
  */
 import INDEX from '../../../nova/brain/index.generated.json';
 import { FORBIDDEN_TOPICS, rawTokens } from '../../../nova/brain/text.js';
-import { retrieveNotes, noteById } from './retrieve.js';
+import { retrieveNotes, noteById, MIN_SCORE } from './retrieve.js';
 import { featureAvailability, requiredPlanFor } from './availability.js';
 import { smallTalkKind, smallTalkLang, smallTalkReply, withoutGreeting } from './smallTalk.js';
 import { redact } from './redact.js';
@@ -159,7 +159,11 @@ export async function answerQuestion(input, ctx) {
     const meaning = await ctx.embed(redactedQuestion, { billingOnly: false });
     out.neurons += meaning.neurons ?? 0;
     if (meaning.notes.length) {
-      const entries = await entriesFor(meaning.notes.map((n) => noteById(n.id, index)), ctx);
+      // 08: topped up with near keyword matches (over half the bar), so a
+      // vague wording has more to choose from; at most 3 chips.
+      const near = retrieveNotes(topic, { index, learned, min: MIN_SCORE / 2 }).map((r) => r.id);
+      const chipIds = [...new Set([...meaning.notes.map((n) => n.id), ...near])].filter((id) => noteById(id, index)).slice(0, 3);
+      const entries = await entriesFor(chipIds.map((id) => noteById(id, index)), ctx);
       return { ...out, intent: 'clarify', reply: { type: 'clarify', text: TEXT.clarify[uiLang], steps: [], notes: entries.map(noteRef), written: true } };
     }
     const r = await ctx.chat({ ...buildPrompt({ history, question: redactedQuestion, page: input.page, lang: uiLang, classify: true }), schema: MODEL_SCHEMA, maxTokens: 80 });

@@ -1,6 +1,7 @@
 import { readRegistry } from './registry.js';
 import { readSettings } from './digest.js';
 import { signedPost } from './schoolCall.js';
+import { adoptFromSchools, readAdopted, removeLearned as removeLearnedKv } from './novaLearn.js';
 
 /**
  * Nova's share of the free Workers AI pool — 021Fixes / 07.
@@ -87,11 +88,13 @@ export async function runNovaCollect(env, { post = defaultPost, now = Date.now()
   const date = utcDate(now - DAY_MS);
   const list = await readySchools(env, schools);
   const record = { date, schools: {}, failed: [], total: Object.fromEntries(FIGURES.map((k) => [k, 0])), ranOutEarly: false };
+  const answered = [];
   const earlyBefore = Date.parse(`${date}T${String(EARLY_HOUR_UTC).padStart(2, '0')}:00:00Z`);
   for (const s of list) {
     const r = await post(s, env, PATH, { action: 'collect', date }).catch(() => ({ ok: false }));
     if (!r?.ok || !r.body) { record.failed.push(s.id); continue; }
     const b = r.body;
+    answered.push({ schoolId: s.id, body: b });
     const row = { name: s.name, plan: b.plan ?? null, locked: b.locked === true, novaOn: b.novaOn === true, poolEmptyAt: typeof b.poolEmptyAt === 'number' ? b.poolEmptyAt : null, gaps: Array.isArray(b.gaps) ? b.gaps.slice(0, 20) : [] };
     for (const k of FIGURES) { row[k] = n(b[k]); record.total[k] += row[k]; }
     row.weight = weightOf(row);
@@ -99,8 +102,10 @@ export async function runNovaCollect(env, { post = defaultPost, now = Date.now()
     record.schools[s.id] = row;
   }
   await env.CONSOLE_KV.put(`nova:day:${date}`, JSON.stringify(record), { expirationTtl: KEEP_SECONDS });
+  // 08: the wordings 3 teachers taught, for the 00:05 setDay.
+  const learned = await adoptFromSchools(env.CONSOLE_KV, answered, now);
   const alert = await sendWeeklyAlert(env, { now, send }).catch(() => ({ sent: false, reason: 'error' }));
-  return { date, collected: Object.keys(record.schools).length, failed: record.failed, alert };
+  return { date, collected: Object.keys(record.schools).length, failed: record.failed, learned: learned.learnedWords.length, alert };
 }
 
 /** 00:05 UTC: today's shares, from what each school told the console at 00:00. */
@@ -115,11 +120,11 @@ export async function runNovaShare(env, { post = defaultPost, now = Date.now(), 
   const weights = Object.fromEntries(known.map((s) => [s.id, yesterday.schools[s.id].weight ?? 0]));
   const shares = computeShares({ schools: known.map((s) => ({ id: s.id, weight: weights[s.id] })), poolNeurons: poolOf(env) });
   await env.CONSOLE_KV.put(`nova:shares:${date}`, JSON.stringify({ date, shares, weights }), { expirationTtl: KEEP_SECONDS });
+  const { learnedWords } = await readAdopted(env.CONSOLE_KV);
   let set = 0;
   const failed = [];
   for (const s of known) {
-    // learnedWords: phase 08.
-    const r = await post(s, env, PATH, { action: 'setDay', date, shareNeurons: shares[s.id], learnedWords: [] }).catch(() => ({ ok: false }));
+    const r = await post(s, env, PATH, { action: 'setDay', date, shareNeurons: shares[s.id], learnedWords }).catch(() => ({ ok: false }));
     if (r?.ok) set += 1; else failed.push(s.id);
   }
   return { date, set, failed, skipped };
@@ -262,6 +267,9 @@ export function novaSummary({ days, shares, now, pool }) {
   return { yesterday, pool, yesterdayNeurons, earlyDays: recs.filter((r) => r.ranOutEarly).length, daysWithFigures: recs.length, rows };
 }
 
+/** The console's Remove on a learned wording (08). */
+export const removeLearned = (env, pair) => removeLearnedKv(env.CONSOLE_KV, pair);
+
 /** GET /api/nova: the summary over the last 7 nights' records. */
 export async function readNovaSummary(env, now = Date.now()) {
   const dates = Array.from({ length: 7 }, (_, i) => utcDate(now - (i + 1) * DAY_MS));
@@ -270,5 +278,5 @@ export async function readNovaSummary(env, now = Date.now()) {
     Promise.all(dates.slice(0, 1).map((d) => env.CONSOLE_KV.get(`nova:shares:${d}`, 'json'))),
   ]);
   const days = Object.fromEntries(dates.map((d, i) => [d, dayRecs[i] ? { ...dayRecs[i], date: d } : null]));
-  return novaSummary({ days, shares: { [dates[0]]: shareRecs[0] }, now, pool: poolOf(env) });
+  return { ...novaSummary({ days, shares: { [dates[0]]: shareRecs[0] }, now, pool: poolOf(env) }), learned: await readAdopted(env.CONSOLE_KV) };
 }

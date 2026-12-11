@@ -5,6 +5,7 @@ import { requireConsoleSignature } from '../_lib/platformSetup.js';
 import { getDb, FieldValue } from '../_lib/firebaseAdmin.js';
 import { getFlags } from '../_lib/flags.js';
 import { schoolPlan } from '../_lib/schoolPlan.js';
+import { runtimeModes } from '../_lib/runtimeModes.js';
 
 /**
  * POST /api/platform/nova — 021Fixes / 07. The console's side of Nova on this
@@ -28,12 +29,16 @@ const schema = z.discriminatedUnion('action', [
 ]);
 
 const GAPS = 20;
+const PHRASES = 200;
+const TEACHERS = 5;
+const ms = (v) => (v == null ? 0 : typeof v.toMillis === 'function' ? v.toMillis() : v instanceof Date ? v.getTime() : Number(v) || 0);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 async function collect(db, day) {
-  const [usageSnap, gapSnap, flags, plan] = await Promise.all([
+  const [usageSnap, gapSnap, phraseSnap, flags, plan] = await Promise.all([
     db.doc(`nova/usage/days/${day}`).get(),
     db.collection('nova/gaps/items').orderBy('count', 'desc').limit(GAPS).get(),
+    db.collection('nova/learning/phrases').orderBy('lastAt', 'desc').limit(PHRASES).get(),
     getFlags(),
     schoolPlan(db),
   ]);
@@ -44,6 +49,9 @@ async function collect(db, day) {
     plan: plan.tier ?? null,
     locked: flags['billing.enabled'] === true && (plan.status === 'locked' || plan.status === 'expired'),
     novaOn: flags['nova.enabled'] === true && plan.features?.nova === true,
+    // 08: a demo school's chips are the owner demoing, one person: the
+    // console doesn't count them towards learning.
+    demo: runtimeModes().demo?.on === true,
     questions: num(u.questions),
     aiAnswers: num(u.aiAnswers),
     writtenAnswers: num(u.writtenAnswers),
@@ -58,8 +66,12 @@ async function collect(db, day) {
       const g = d.data();
       return { sample: String(g.sample ?? ''), count: num(g.count), tab: g.tab ?? null, reason: g.reason ?? null };
     }),
-    // Phase 08: wordings teachers taught Nova, for adoption.
-    phrases: [],
+    // 08: wordings teachers taught by picking a chip, for the console to
+    // adopt once 3 different teachers (any schools) chose the same note.
+    phrases: phraseSnap.docs.map((d) => {
+      const p = d.data();
+      return { phrase: String(p.phrase ?? ''), noteId: String(p.noteId ?? ''), teachers: (Array.isArray(p.teachers) ? p.teachers : []).slice(0, TEACHERS), lastAt: ms(p.lastAt) };
+    }).filter((p) => p.phrase && p.noteId),
   };
 }
 

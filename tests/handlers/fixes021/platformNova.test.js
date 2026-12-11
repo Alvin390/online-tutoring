@@ -68,6 +68,15 @@ describe('the console link', () => {
     expect(res.body.gaps).toHaveLength(20);
     expect(res.body.gaps[0]).toEqual({ sample: 'question 24 [number]', count: 25, tab: 'fees', reason: 'no_match' });
   });
+  it('collect: the wordings teachers taught, most recent first, at most 5 teachers each, and whether the school is a demo (08)', async () => {
+    await db.doc('nova/learning/phrases/p1').set({ phrase: 'time', noteId: 'sessions-classes', teachers: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'], lastAt: new Date(Date.now() - 1000) });
+    await db.doc('nova/learning/phrases/p2').set({ phrase: 'money', noteId: 'billing-renew', teachers: ['a1'], lastAt: new Date() });
+    const res = await signed({ action: 'collect', date: today() });
+    expect(res.body.demo).toBe(false);
+    expect(res.body.phrases.map((p) => p.phrase)).toEqual(['money', 'time']);
+    expect(res.body.phrases[1]).toMatchObject({ noteId: 'sessions-classes', teachers: ['a1', 'a2', 'a3', 'a4', 'a5'] });
+    expect(typeof res.body.phrases[1].lastAt).toBe('number');
+  });
   it('collect on a day with no questions is all zeros', async () => {
     const res = await signed({ action: 'collect', date: '2026-01-01' });
     expect(res.body).toMatchObject({ questions: 0, neurons: 0, gaps: [], poolEmptyAt: null });

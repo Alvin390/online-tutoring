@@ -196,3 +196,25 @@ describe('who may ask', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('learning from a picked chip (08)', () => {
+  const phrases = async () => (await db.collection('nova/learning/phrases').get()).docs.map((d) => d.data());
+  it('records the wording for the chosen note, once per teacher, as a hash', async () => {
+    await ask('where is the timetabel [S1]', { pick: { noteId: 'sessions-classes' } });
+    await ask('where is the timetabel [S1]', { pick: { noteId: 'sessions-classes' } });
+    let [p] = await phrases();
+    expect(p).toMatchObject({ noteId: 'sessions-classes' });
+    expect(p.phrase).not.toMatch(/s1|\[/i);
+    expect(p.teachers).toHaveLength(1);
+    expect(p.teachers[0]).toMatch(/^[0-9a-f]{12}$/);
+    expect(p.teachers[0]).not.toContain(OWNER);
+    await ask('where is the timetabel', { as: adminToken, pick: { noteId: 'sessions-classes' } });
+    [p] = await phrases();
+    expect(p.teachers).toHaveLength(2);
+  });
+  it('a wording that points back, or a question that was not a chip, teaches nothing', async () => {
+    await ask('and how do I undo it?', { pick: { noteId: 'blocking' } });
+    await ask('where is the timetabel');
+    expect(await phrases()).toEqual([]);
+  });
+});
