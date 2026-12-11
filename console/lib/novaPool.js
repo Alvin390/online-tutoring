@@ -226,8 +226,9 @@ export async function runScheduled(env, scheduledTime, { runDigest }) {
 
 /**
  * The console page's Nova section: per school, yesterday and the last 7 days,
- * from the nightly `nova:day:*` records. `flag` is the "switch model" signal:
- * 👎 over 10% on 30 or more answers in the 7 days.
+ * from the nightly `nova:day:*` records. `flag` is the "switch model" signal
+ * (PLAN: "the 👎 rate stays above 1 in 10"): 👎 on more than 1 answer in 10,
+ * over 30 or more answers in the 7 days.
  */
 export function novaSummary({ days, shares, now, pool }) {
   const yesterday = utcDate(now - DAY_MS);
@@ -252,12 +253,13 @@ export function novaSummary({ days, shares, now, pool }) {
     }
   }
   const rows = [...by.values()].map((row) => {
-    const rated = row.week.up + row.week.down;
-    row.week.downRate = rated > 0 ? Math.round((100 * row.week.down) / rated) : 0;
-    row.flag = row.week.answers >= 30 && rated > 0 && row.week.down / rated > 0.1;
+    const { answers, down } = row.week;
+    row.week.downRate = answers > 0 ? Math.round((100 * down) / answers) : 0;
+    row.flag = answers >= 30 && down / answers > 0.1;
     return row;
   }).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  return { yesterday, pool, earlyDays: recs.filter((r) => r.ranOutEarly).length, daysWithFigures: recs.length, rows };
+  const yesterdayNeurons = Math.round(n(days[yesterday]?.total?.neurons) || rows.reduce((a, r) => a + r.yesterday.neurons, 0));
+  return { yesterday, pool, yesterdayNeurons, earlyDays: recs.filter((r) => r.ranOutEarly).length, daysWithFigures: recs.length, rows };
 }
 
 /** GET /api/nova: the summary over the last 7 nights' records. */

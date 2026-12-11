@@ -32,6 +32,14 @@ export async function sendNovaDownAlert(db, now, log, result) {
   const state = snap.exists ? snap.data() : {};
   const since = typeof state.aiDownSince === 'number' ? state.aiDownSince : null;
   if (!since || state.aiDownMailed === true || now - since < DOWN_AFTER_MS) return;
+  // The chat clears the marker on an AI answer, but reads it through a
+  // 30-second per-instance cache, so a clear can be missed: an AI answer
+  // since the marker means it's back.
+  const day = await db.doc(`nova/usage/days/${new Date(now).toISOString().slice(0, 10)}`).get();
+  if (day.exists && Number(day.data().lastAiAt) > since) {
+    await ref.set({ aiDownSince: null, aiDownMailed: null }, { merge: true });
+    return;
+  }
   if (!gmailConfigured()) {
     log.warn('Nova unreachable email skipped: Gmail is not configured');
     return;

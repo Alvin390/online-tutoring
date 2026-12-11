@@ -19,11 +19,12 @@ const shares = { '2026-12-11': { shares: { a: 3000, b: 6000 } } };
 describe('novaSummary', () => {
   it('yesterday and 7 days per school, % of share, the 👎 rate and the red flag', () => {
     const s = novaSummary({ days, shares, now: NOW, pool: 9000 });
-    expect(s).toMatchObject({ yesterday: '2026-12-11', pool: 9000, earlyDays: 1, daysWithFigures: 2 });
+    expect(s).toMatchObject({ yesterday: '2026-12-11', pool: 9000, earlyDays: 1, daysWithFigures: 2, yesterdayNeurons: 2800 });
     const hill = s.rows.find((r) => r.name === 'Hill School');
     expect(hill).toMatchObject({ yesterday: { questions: 10, neurons: 2700, sharePct: 90 }, week: { questions: 20, neurons: 2800 }, flag: false });
     const lake = s.rows.find((r) => r.name === 'Lake School');
-    expect(lake).toMatchObject({ week: { answers: 35, up: 20, down: 6, downRate: 23, unanswered: 2 }, flag: true });
+    // The 👎 rate is per answer (PLAN: "above 1 in 10"): 6 of 35.
+    expect(lake).toMatchObject({ week: { answers: 35, up: 20, down: 6, downRate: 17, unanswered: 2 }, flag: true });
   });
   it('fewer than 30 answers: no flag, however many 👎', () => {
     const s = novaSummary({ days: { '2026-12-11': { schools: { a: row('Hill School', { aiAnswers: 5, writtenAnswers: 0, up: 0, down: 5 }) } } }, shares: {}, now: NOW, pool: 9000 });
@@ -46,6 +47,6 @@ describe('the Nova section on the page', () => {
     const rows = [...document.querySelectorAll('#nova-rows tr')];
     expect(rows.map((r) => r.cells[0].textContent)).toEqual(['Hill School', 'Lake School']);
     expect(rows[1].className).toBe('bad');
-    expect(document.getElementById('nova-note').textContent).toMatch(/9,000 neurons a day.*ran out before 6 pm on 1 of the last 2 days/);
+    expect(document.getElementById('nova-note').textContent).toMatch(/9,000 neurons a day.*Yesterday 2,800 of them were used.*ran out before 6 pm on 1 of the last 2 days/);
   });
 });

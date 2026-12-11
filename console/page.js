@@ -156,7 +156,7 @@ ${jobsMarkup}
     <div class="card" id="nova-card">
       <h2>Nova</h2>
       <p class="muted" id="nova-note">No figures yet: the first come in at 03:00 Nairobi.</p>
-      <div class="scroll"><table aria-label="Nova by school"><thead><tr><th>School</th><th>Questions (yesterday / 7 days)</th><th>AI / written (7 days)</th><th>Neurons yesterday (% of share)</th><th>👍 / 👎 (7 days)</th><th>Didn't match</th><th>Unanswered</th></tr></thead><tbody id="nova-rows"></tbody></table></div>
+      <div class="scroll"><table aria-label="Nova by school"><thead><tr><th>School</th><th>Questions (yesterday / 7 days)</th><th>AI / written (7 days)</th><th>Neurons yesterday (% of share)</th><th>👍 / 👎 (7 days, 👎 per answer)</th><th>Didn't match</th><th>Unanswered</th></tr></thead><tbody id="nova-rows"></tbody></table></div>
       <p class="muted">A red row: 👎 on more than 1 answer in 10, over 30 or more answers. Time to look at a better model.</p>
     </div>
 
@@ -374,7 +374,7 @@ ${jobsMarkup}
       cell(tr, fmt(r.week.mismatch)); cell(tr, fmt(r.week.unanswered));
       body.appendChild(tr);
     }
-    if (s.daysWithFigures) $('nova-note').textContent = 'The pool: ' + fmt(s.pool) + ' neurons a day, shared by package. It ran out before 6 pm on ' + s.earlyDays + ' of the last ' + s.daysWithFigures + ' days.';
+    if (s.daysWithFigures) $('nova-note').textContent = 'The pool: ' + fmt(s.pool) + ' neurons a day, shared by package. Yesterday ' + fmt(s.yesterdayNeurons) + ' of them were used. It ran out before 6 pm on ' + s.earlyDays + ' of the last ' + s.daysWithFigures + ' days.';
   }
 
 ${schoolsScript}

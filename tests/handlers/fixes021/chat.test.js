@@ -77,6 +77,7 @@ describe('the daily share', () => {
     expect(res.body.quota.resetsAt).toMatch(/T00:00:00.000Z$/);
     expect(AI.runs).toHaveLength(0);
     expect(await usage()).toMatchObject({ questions: 1, writtenAnswers: 1, cooldowns: 1 });
+    expect((await usage()).lastAiAt).toBeUndefined();
   });
   it('an empty Cloudflare pool: written now, and no AI call until midnight UTC', async () => {
     const first = await ask('how do I block a student', { AI: fakeAi(() => new Error('4006: you have used up your daily free allocation of 10,000 neurons')) });
@@ -162,6 +163,8 @@ describe('021Fixes / 07: when the AI is unreachable', () => {
     await fresh();
     await ask('how do I block a student', { AI: fakeAi() });
     expect((await state()).aiDownSince ?? null).toBeNull();
+    // The sweep's check when another instance's cache missed the marker.
+    expect((await usage()).lastAiAt).toBeGreaterThan(since);
   });
   it('an empty pool is not "unreachable"', async () => {
     await ask('how do I block a student', { AI: fakeAi(() => new Error('4006: you have used up your daily free allocation of 10,000 neurons')) });

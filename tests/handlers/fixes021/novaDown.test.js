@@ -46,4 +46,13 @@ describe('Nova unreachable', () => {
     await sweep();
     expect(sends()).toHaveLength(0);
   });
+  it('an AI answer since the marker (another Worker instance missed clearing it): no email, marker cleared', async () => {
+    const since = Date.now() - 2 * 3600e3;
+    const today = new Date().toISOString().slice(0, 10);
+    await db.doc('nova/state').set({ aiDownSince: since });
+    await db.doc(`nova/usage/days/${today}`).set({ date: today, lastAiAt: since + 60_000 });
+    await sweep();
+    expect(sends()).toHaveLength(0);
+    expect((await db.doc('nova/state').get()).data().aiDownSince ?? null).toBeNull();
+  });
 });

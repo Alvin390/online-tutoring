@@ -122,7 +122,8 @@ export default createHandler({
       questions: FieldValue.increment(1),
       neurons: FieldValue.increment(result.neurons),
       byIntent: { [result.intent]: FieldValue.increment(1) },
-      ...(result.mode === 'ai' ? { aiAnswers: FieldValue.increment(1) } : {}),
+      // lastAiAt: the "unreachable" sweep's proof the AI answered since (07).
+      ...(result.mode === 'ai' ? { aiAnswers: FieldValue.increment(1), lastAiAt: now } : {}),
       ...(result.mode === 'written' ? { writtenAnswers: FieldValue.increment(1) } : {}),
       ...(result.modelError ? { modelErrors: { [result.modelError]: FieldValue.increment(1) } } : {}),
       // 07: answered from the notes because the day's share was used up.

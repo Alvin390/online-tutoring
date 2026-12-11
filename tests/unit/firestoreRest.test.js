@@ -273,6 +273,16 @@ describe('update', () => {
 
     expect(batch._writes[0].updateMask.fieldPaths).toEqual(['recurrence.until']);
   });
+
+  it('set with merge keeps a dotted key as ONE field (the flag names: nova.enabled)', () => {
+    // 021Fixes / 07: Superadmin -> Nova writes config/flags this way; a nested
+    // `nova: { enabled }` would leave getFlags()['nova.enabled'] unchanged.
+    const batch = db().batch();
+    batch.set(ref(), { 'nova.enabled': false }, { merge: true });
+
+    expect(batch._writes[0].updateMask.fieldPaths).toEqual(['`nova.enabled`']);
+    expect(Object.keys(batch._writes[0].update.fields)).toEqual(['nova.enabled']);
+  });
 });
 
 describe('create', () => {
