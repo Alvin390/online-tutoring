@@ -1,0 +1,62 @@
+{
+  "planFeature": "scheduledBlocks",
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "A scheduled block starts at least 5 minutes ahead and at most 60 days ahead, in Kenya time.",
+    "Anyone who pays in full before it starts is taken out automatically.",
+    "Every dashboard login sees and can change every scheduled block."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can I block students on Friday automatically?",
+      "a": "Yes. Tick them, press Block selected and choose Friday under When?."
+    },
+    {
+      "q": "A student paid. Will they still be blocked?",
+      "a": "No. Anyone who pays in full before the block starts is taken out of it."
+    }
+  ],
+  "aliases": [
+    "block later",
+    "schedule a block",
+    "start on a date",
+    "by a deadline",
+    "automatically at a set time",
+    "cancel a scheduled one",
+    "reschedule"
+  ],
+  "keywords": [
+    "schedule",
+    "scheduled",
+    "later",
+    "deadline",
+    "automatic",
+    "reschedule"
+  ],
+  "related": [
+    "blocking"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Block scheduled",
+    "Reschedule",
+    "Nothing scheduled.",
+    "Blocks waiting to start. Anyone who pays first is taken out automatically."
+  ],
+  "verifiedAt": "e33c918",
+  "id": "scheduled-blocks",
+  "title": "Scheduling a block for later",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Set a block to start later, for example at a payment deadline. Anyone who pays in full before it starts is taken out of it automatically.",
+  "steps": [
+    "Open the Students tab and tick the students.",
+    "Press Block selected.",
+    "Under When?, choose the date and time it should start, then confirm.",
+    "To see what is waiting, press Scheduled. There you can Reschedule or Cancel a block."
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "planFeature": "mpesaStk",
+  "flags": [
+    "payments.daraja"
+  ],
+  "setup": [
+    "mpesaLive"
+  ],
+  "billing": false,
+  "rules": [
+    "Students who can't use Pay now can still paste their M-Pesa message for you to approve.",
+    "Pay now is a Gold plan feature."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can students pay straight from the app?",
+      "a": "Yes, on Gold once Pay now is set up for your school. Ask through Help & feedback."
+    }
+  ],
+  "aliases": [
+    "pay now",
+    "stk push",
+    "mpesa prompt",
+    "students pay in the app",
+    "lipa na mpesa"
+  ],
+  "keywords": [
+    "stk",
+    "prompt",
+    "paynow",
+    "mpesa",
+    "pay"
+  ],
+  "related": [
+    "receipts",
+    "fee-blocks"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Pay with M-Pesa"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "mpesa-pay-now",
+  "title": "Pay now with M-Pesa for students",
+  "tab": "fees",
+  "route": "/dashboard/fees",
+  "summary": "With Pay now set up for your school, a blocked student with a balance sees Pay with M-Pesa. Their phone gets the M-Pesa prompt, and the payment is recorded and the block lifts without you approving anything.",
+  "steps": [
+    "Pay now is set up for your school by our team: ask through Help & feedback.",
+    "Once it is on, a blocked student sees Pay with M-Pesa on their screen, types the amount and confirms on their phone.",
+    "The payment appears in their Fees, and a full payment lifts the block."
+  ]
+}

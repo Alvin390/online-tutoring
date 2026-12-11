@@ -1,0 +1,65 @@
+{
+  "planFeature": "calendar",
+  "flags": [
+    "calendar.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "The calendar is for you and your staff. Students don't see it in the app.",
+    "Calendar links for phone calendars are not available from the dashboard yet."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can students see the calendar?",
+      "a": "No, it is for you and your staff. Use a message to tell parents about dates."
+    },
+    {
+      "q": "I changed one class and all of them changed.",
+      "a": "When you edit a repeating event, choose Only this occurrence to change just that day."
+    }
+  ],
+  "aliases": [
+    "calendar",
+    "timetable",
+    "add an event",
+    "schedule a class",
+    "repeat every week",
+    "holiday",
+    "term dates"
+  ],
+  "keywords": [
+    "calendar",
+    "event",
+    "timetable",
+    "repeat",
+    "weekly",
+    "term",
+    "holiday"
+  ],
+  "related": [
+    "sessions-classes"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "New event",
+    "Repeats weekly",
+    "Until (optional)",
+    "Only this occurrence",
+    "This and all future occurrences"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "calendar-events",
+  "title": "The class calendar",
+  "tab": "calendar",
+  "route": "/dashboard/calendar",
+  "summary": "Plan your term on the Calendar tab: add events, make them repeat weekly, and change one, the rest, or all of a repeating event.",
+  "steps": [
+    "Open the Calendar tab and press New event.",
+    "Type the Title, choose when it Starts and Ends, and a colour.",
+    "To repeat it, tick Repeats weekly, choose the days under Every, and an end date under Until (optional). Save.",
+    "To change a repeating event, open it and choose Only this occurrence, This and all future occurrences, or every occurrence."
+  ]
+}

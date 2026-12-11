@@ -1,0 +1,20 @@
+/* 021Fixes / 05: Nova's button. Below modals (Bootstrap 1050+), above content. */
+:root { --z-nova: 1035; }
+.nova-launcher {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--bottom-nav-h, 0px) + 16px);
+  z-index: var(--z-nova);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bs-body-bg, #fff);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+}
+.nova-launcher:focus-visible { outline: 3px solid var(--bs-primary, #0d6efd); outline-offset: 2px; }
+@media print { .nova-launcher { display: none; } }

@@ -1,0 +1,63 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "The reply goes to your login email.",
+    "Details about the page and your browser are added automatically."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Something is broken. Who do I tell?",
+      "a": "Press Help & feedback in the account menu and choose Report a problem."
+    },
+    {
+      "q": "Can I ask for a new feature?",
+      "a": "Yes. Press Help & feedback and choose Suggest a feature."
+    }
+  ],
+  "aliases": [
+    "report a bug",
+    "something is broken",
+    "contact support",
+    "suggest a feature",
+    "talk to someone",
+    "complain",
+    "help"
+  ],
+  "keywords": [
+    "bug",
+    "problem",
+    "broken",
+    "support",
+    "feedback",
+    "suggest",
+    "feature",
+    "contact"
+  ],
+  "related": [
+    "nova"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Help & feedback",
+    "Report a problem",
+    "Suggest a feature",
+    "Your reports"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "help-reports",
+  "title": "Reporting a problem or suggesting a feature",
+  "tab": "general",
+  "route": "/dashboard/students",
+  "summary": "Use Help & feedback in the account menu to report a problem or suggest a feature. You get a number and a reply by email.",
+  "steps": [
+    "Open the account menu and press Help & feedback.",
+    "Choose Report a problem or Suggest a feature.",
+    "Fill in the form, add screenshots if they help, and send.",
+    "You get a number and the date to expect a reply. Your earlier ones are under Your reports."
+  ]
+}

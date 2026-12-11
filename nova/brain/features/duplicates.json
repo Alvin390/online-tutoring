@@ -1,0 +1,64 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "A held registration cannot check in until you decide.",
+    "Approve all skips held registrations.",
+    "Keep both means the pair is never flagged again.",
+    "The same phone may register in two different sessions; that is not a duplicate."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Why can't a student check in after registering?",
+      "a": "If their registration looks like a duplicate it is held. Open Possible duplicates on the Students tab and decide."
+    },
+    {
+      "q": "Two siblings used one payment. What do I do?",
+      "a": "Press Keep both in Possible duplicates."
+    }
+  ],
+  "aliases": [
+    "double registration",
+    "registered twice",
+    "same student twice",
+    "duplicate student",
+    "merge students",
+    "siblings same payment"
+  ],
+  "keywords": [
+    "duplicate",
+    "merge",
+    "twice",
+    "double",
+    "held",
+    "siblings"
+  ],
+  "related": [
+    "approvals",
+    "registration"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Possible duplicates",
+    "Keep both",
+    "Merge",
+    "Allow again",
+    "Decline as duplicate"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "duplicates",
+  "title": "Possible duplicate registrations",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "The app flags two registrations in one session with the same name and class plus the same payment message, or phone numbers one or two digits apart. New ones are held until you decide.",
+  "steps": [
+    "Open the Students tab and press Possible duplicates.",
+    "Compare the two registrations.",
+    "Press Merge to keep one (their notes and money move to it), decline the extra one, or press Keep both.",
+    "Numbers you declined are listed at the bottom; press Allow again to let one register again."
+  ]
+}

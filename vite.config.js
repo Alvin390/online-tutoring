@@ -145,6 +145,13 @@ export default defineConfig({
           '**/RefusedPaymentsPanel-*.js',
           '**/jspdf*.js', '**/html2canvas*.js', '**/index.es-*.js', '**/purify.es-*.js',
           '**/stats.html', '**/stats.json',
+          // 021Fixes / 05: Nova's panel, and the small modules its launcher split out
+          // of the dashboard chunk (the plan hook, tab list and help draft).
+          '**/NovaPanel-*.js', '**/usePlan-*.js', '**/dashboardTabs-*.js', '**/reportDraft-*.js',
+          // 021Fixes / 06: the roster search, now shared by the dashboard and Nova's cards.
+          '**/studentSearch-*.js',
+          // 021Fixes / 07: the superadmin's Nova tab and its calls.
+          '**/NovaCard-*.js', '**/novaAdmin-*.js',
         ],
         runtimeCaching: [
           {

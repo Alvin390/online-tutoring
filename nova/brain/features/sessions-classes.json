@@ -1,0 +1,67 @@
+{
+  "planFeature": "sessions",
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "A class with no subjects lets students type their subjects instead.",
+    "To delete a session you type its name to confirm; you can move its students to another session first.",
+    "A session can be hidden instead of deleted."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "How do I add a new class?",
+      "a": "Open the Setup tab, open the session, go to Classes & subjects and add the class."
+    },
+    {
+      "q": "How do I change the class time?",
+      "a": "Open the session on the Setup tab and change the Start time and End time under Details."
+    }
+  ],
+  "aliases": [
+    "add a session",
+    "new session",
+    "change class time",
+    "add a class",
+    "add subjects",
+    "compulsory subjects",
+    "delete a session",
+    "timetable"
+  ],
+  "keywords": [
+    "session",
+    "class",
+    "subject",
+    "time",
+    "schedule",
+    "compulsory",
+    "timetable"
+  ],
+  "related": [
+    "class-link",
+    "usage-limits"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "New session",
+    "Session name",
+    "Start time",
+    "Compulsory",
+    "Move students to another session first (optional)"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "sessions-classes",
+  "title": "Sessions, classes and subjects",
+  "tab": "setup",
+  "route": "/dashboard/setup",
+  "summary": "Sessions are your class times, such as Morning and Evening. Each has its own registration link, days and times, and its own classes and subjects.",
+  "steps": [
+    "Open the Setup tab and go to Sessions.",
+    "Press New session, or open an existing one.",
+    "Under Details, set the Session name, days, Start time and End time.",
+    "Under Classes & subjects, add classes, add each class's subjects and tick Compulsory where every student must take it.",
+    "Save."
+  ]
+}

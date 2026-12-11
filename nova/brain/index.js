@@ -1,0 +1,41 @@
+/**
+ * Every Nova note, by explicit list — 021Fixes / 01. A note file not listed
+ * here fails tests/unit/nova/brainSchema.test.js. The Worker never reads the
+ * notes directly: it loads index.generated.json (`npm run nova:index`).
+ */
+export const NOTE_IDS = Object.freeze([
+  'admission-numbers',
+  'approvals',
+  'billing-change-plan',
+  'billing-renew',
+  'blocking',
+  'calendar-events',
+  'class-link',
+  'duplicates',
+  'fee-balances',
+  'fee-blocks',
+  'fees-setup',
+  'help-reports',
+  'invoices',
+  'mpesa-one-use',
+  'mpesa-pay-now',
+  'nova',
+  'preclass-reminders',
+  'private-notes',
+  'receipts',
+  'record-payment',
+  'registration',
+  'scheduled-blocks',
+  'sessions-classes',
+  'sms-choose',
+  'sms-history',
+  'sms-send',
+  'sms-setup',
+  'staff-attendees',
+  'staff-logins',
+  'student-details',
+  'student-export',
+  'student-search',
+  'usage-limits',
+  'whatsapp-one',
+]);

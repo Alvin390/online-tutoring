@@ -90,8 +90,17 @@
       "name": "CHECKIN_PASS_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 15, "period": 60 }
+    },
+    // 021Fixes / 04: Nova, 10 questions a minute per teacher.
+    {
+      "name": "NOVA_BURST",
+      "namespace_id": "1003",
+      "simple": { "limit": 10, "period": 60 }
     }
   ],
+
+  // 021Fixes / 04: Workers AI for Nova (the account's free daily neurons).
+  "ai": { "binding": "AI" },
 
   // 013Fixes / 37: the deployed version (id, tag, upload time), reported by
   // the signed status link to the owner console. Passed to the code through
@@ -106,7 +115,14 @@
     // Paid, where the per-invocation ceilings rise from 50 subrequests and 10ms
     // CPU to 1,000 and 30s. No code change is needed for that move.
     "SUBREQUEST_BUDGET": "45",
-    "SWEEP_BATCH_SIZE": "8"
+    "SWEEP_BATCH_SIZE": "8",
+
+    // 021Fixes / 04: Nova. The model and its options (phase 00: with thinking
+    // on, gemma spends every token reasoning), and the daily share of neurons
+    // a school gets until the owner console sets one (phase 07).
+    "NOVA_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "NOVA_MODEL_OPTIONS": "{\"chat_template_kwargs\":{\"enable_thinking\":false}}",
+    "NOVA_DEFAULT_SHARE": "600"
   }
 
   // To move off *.workers.dev onto a custom domain later, add:

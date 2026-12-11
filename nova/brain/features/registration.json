@@ -1,0 +1,65 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "The phone number includes the country code, for example +254.",
+    "Students paste the whole M-Pesa message, not only the code.",
+    "One phone number can register in two different sessions.",
+    "Students waiting for approval, rejected or blocked cannot join class."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Where do students register?",
+      "a": "On their session's registration link. Copy it from the Setup tab under Share Registration Links with Students."
+    },
+    {
+      "q": "Can one parent register two children?",
+      "a": "Each registration uses one phone number per session. Siblings flagged as duplicates can be kept with Keep both."
+    }
+  ],
+  "aliases": [
+    "how students join",
+    "student registration",
+    "registration link",
+    "share the link with students",
+    "check in",
+    "students cannot join"
+  ],
+  "keywords": [
+    "register",
+    "registration",
+    "join",
+    "checkin",
+    "phone",
+    "link"
+  ],
+  "related": [
+    "approvals",
+    "class-link",
+    "duplicates"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Share Registration Links with Students",
+    "Complete Your Registration",
+    "Register & Join Class",
+    "Join Class Now"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "registration",
+  "title": "How students register and check in",
+  "tab": "general",
+  "route": "/dashboard/setup",
+  "summary": "Students open their session's registration link, enter the parent's phone number, fill in their details once, and from then on just check in with the phone to join class.",
+  "steps": [
+    "Share each session's registration link with students (Setup tab, under Share Registration Links with Students).",
+    "The student enters the parent's phone number.",
+    "A new student fills in Complete Your Registration: name, Class/Form, subjects and the whole M-Pesa message, then presses Register & Join Class.",
+    "If approval is on, they wait until you approve them.",
+    "Next time they enter the phone number and press Join Class Now."
+  ]
+}

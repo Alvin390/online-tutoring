@@ -1,0 +1,49 @@
+{
+  "planFeature": null,
+  "flags": [
+    "registration.requireApproval"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "The email gives counts per class only, never names or numbers.",
+    "It is automated: replies are not read.",
+    "It goes to the teacher's login email."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Why did I get an email before class?",
+      "a": "Students were still waiting for approval. Open the Approvals tab to decide."
+    }
+  ],
+  "aliases": [
+    "reminder email",
+    "email before class",
+    "approval reminder",
+    "alert before class"
+  ],
+  "keywords": [
+    "reminder",
+    "email",
+    "alert",
+    "before",
+    "minutes"
+  ],
+  "related": [
+    "approvals"
+  ],
+  "tours": [],
+  "uiLabels": [],
+  "verifiedAt": "e33c918",
+  "id": "preclass-reminders",
+  "title": "Before-class reminder emails",
+  "tab": "general",
+  "route": "/dashboard/approvals",
+  "summary": "If students are still waiting for approval before a class, the app emails a reminder 60 minutes before it starts, and again at 15 minutes if anyone is still waiting.",
+  "steps": [
+    "Nothing to set up: reminders go out by themselves.",
+    "When one arrives, open the Approvals tab and approve or reject the waiting students."
+  ]
+}

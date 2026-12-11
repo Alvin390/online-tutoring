@@ -1,0 +1,85 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "The search looks through every session at once; pick one session to see only that one.",
+    "Hidden columns are still searched.",
+    "The money filters and Balance owed sorting only show when fee tracking is on.",
+    "Long lists are split into pages; use the page buttons under the list."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can I search by phone number?",
+      "a": "Yes. Type any part of the phone number into the search box on the Students tab."
+    },
+    {
+      "q": "Can I find who sent an M-Pesa payment?",
+      "a": "Yes. Type the M-Pesa receipt code into the search box on the Students tab."
+    },
+    {
+      "q": "How do I see only blocked students?",
+      "a": "On the Students tab, press the Blocked status filter."
+    },
+    {
+      "q": "Why can't I find a student?",
+      "a": "Check that no filter is on (press Clear search and filters) and that All sessions is chosen."
+    }
+  ],
+  "aliases": [
+    "find a student",
+    "search for a student",
+    "look up a student",
+    "search students",
+    "filter students",
+    "sort students",
+    "show only blocked",
+    "hide a column",
+    "columns"
+  ],
+  "keywords": [
+    "search",
+    "find",
+    "filter",
+    "sort",
+    "column",
+    "page",
+    "phone",
+    "name",
+    "receipt",
+    "students"
+  ],
+  "related": [
+    "student-details",
+    "student-export"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Search name, phone, subject or receipt…",
+    "Columns",
+    "Reset columns",
+    "Hidden columns are still searched.",
+    "Clear search and filters",
+    "Newest first",
+    "Balance owed",
+    "Awaiting approval",
+    "Owes fees"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "student-search",
+  "title": "Finding and sorting students",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Find any student on the Students tab by name, phone number, subject or M-Pesa receipt code, then narrow the list with filters, sort it and choose its columns.",
+  "steps": [
+    "Open the Students tab.",
+    "Type part of the name, phone number, subject or receipt code into the box that says \"Search name, phone, subject or receipt…\".",
+    "To narrow the list, use the Status filters (for example Awaiting approval, Blocked or Owes fees), the class and subject filters, or the Registered from and to dates.",
+    "To change the order, pick one under Sort, such as Newest first, Name A–Z or Balance owed.",
+    "To show or hide columns, press Columns. Drag a column edge to resize it; double-click to reset.",
+    "Press Clear search and filters to see everyone again."
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Changing the parent phone number creates a new record under the new number and removes the old one.",
+    "Deleting a student cannot be undone. Any balance they owed is closed with an entry in their fee history, which is kept.",
+    "The Notes tab shows when notes are on, and the Fees tab when fee tracking is on.",
+    "Every dashboard login sees and can change every student."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can I change a student's phone number?",
+      "a": "Yes. Press Edit student on their row and change the parent phone. The app moves them to a new record under the new number."
+    },
+    {
+      "q": "Can I get a deleted student back?",
+      "a": "No. Deleting cannot be undone, so the student would need to register again."
+    }
+  ],
+  "aliases": [
+    "edit a student",
+    "change student details",
+    "change phone number",
+    "wrong phone number",
+    "delete a student",
+    "remove a student",
+    "student profile",
+    "student information"
+  ],
+  "keywords": [
+    "edit",
+    "delete",
+    "details",
+    "change",
+    "profile",
+    "drawer",
+    "phone"
+  ],
+  "related": [
+    "student-search",
+    "private-notes",
+    "staff-attendees"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Edit student",
+    "Delete student",
+    "Parent phone",
+    "This cannot be undone."
+  ],
+  "verifiedAt": "e33c918",
+  "id": "student-details",
+  "title": "A student's details: view, edit, delete",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Press a student's row to open their details: their information, private notes and fees. From the row you can also edit or delete them.",
+  "steps": [
+    "Open the Students tab and find the student.",
+    "Press their row to open their details. The tabs are Details, Notes and Fees.",
+    "To change their name, phone, class, subjects or payment message, press the Edit student button on their row, change it and save.",
+    "To delete them, press the Delete student button on their row and confirm."
+  ]
+}

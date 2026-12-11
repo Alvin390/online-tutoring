@@ -1,0 +1,60 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": true,
+  "rules": [
+    "Active learners are approved students, not staff, who checked in during your billing period, counted once per phone across sessions.",
+    "Usage is counted about once a day.",
+    "Going above the learners or sessions included never blocks anyone.",
+    "Dashboard logins are different: when all are in use, no more can be added."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Will my students be blocked if I go over?",
+      "a": "No. Your service continues normally; the notice suggests upgrading."
+    },
+    {
+      "q": "Who counts as an active learner?",
+      "a": "Approved students, not staff, who checked in during your billing period, once per phone number."
+    }
+  ],
+  "aliases": [
+    "plan limit",
+    "how many students",
+    "student limit",
+    "over my limit",
+    "capacity",
+    "allowance",
+    "usage"
+  ],
+  "keywords": [
+    "limit",
+    "usage",
+    "capacity",
+    "allowance",
+    "learners",
+    "included"
+  ],
+  "related": [
+    "billing-renew",
+    "staff-logins"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Active learners",
+    "See usage"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "usage-limits",
+  "title": "What your plan includes: learners, sessions, logins",
+  "tab": "billing",
+  "route": "/billing",
+  "summary": "Each plan includes a number of active learners, sessions and dashboard logins. Going above the learners or sessions never stops anything: you see a notice and can upgrade.",
+  "steps": [
+    "Open Billing from the account menu to see your usage against your plan.",
+    "If a notice says you are above your plan's included allowance, press See usage."
+  ]
+}

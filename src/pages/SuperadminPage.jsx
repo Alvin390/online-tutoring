@@ -24,6 +24,8 @@ const MpesaCard = lazy(() => import('@features/admin/components/MpesaCard'));
 const ModesCard = lazy(() => import('@features/admin/components/ModesCard'));
 // 013Fixes / 21: every payment, and the fill-in of older in-app ones.
 const PaymentHistory = lazy(() => import('@features/admin/components/PaymentHistory'));
+// 021Fixes / 07: Nova's share, usage, unanswered questions and switch.
+const NovaCard = lazy(() => import('@features/admin/components/NovaCard'));
 
 // Phase 13 / 06: bugs and feature requests are separate inboxes. `?tab=` is
 // what the link in every alert email targets, with `&report=<id>`.
@@ -35,6 +37,7 @@ const TABS = [
   { id: 'features', label: 'Feature requests', icon: 'bi-lightbulb', type: 'feature' },
   { id: 'audit', label: 'Audit log', icon: 'bi-shield-check' },
   { id: 'sms', label: 'SMS', icon: 'bi-chat-text' },
+  { id: 'nova', label: 'Nova', icon: 'bi-stars' },
   { id: 'settings', label: 'Settings', icon: 'bi-gear' },
 ];
 const TAB_IDS = new Set(TABS.map((t) => t.id));
@@ -309,6 +312,7 @@ export default function SuperadminPage() {
         )}
         {tab === 'audit' && <AuditLogViewer />}
         {tab === 'sms' && <><SmsCostCard /><SmsUnitsCard /></>}
+        {tab === 'nova' && <NovaCard />}
         {tab === 'settings' && <><ModesCard /><NotificationsSettingsCard /><MpesaCard /></>}
       </Suspense>
     </div>

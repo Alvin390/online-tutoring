@@ -5,6 +5,7 @@ import { readRegistry, addSchool, editSchool, removeSchool, publicSchool, setSta
 import { schoolsTable } from './lib/table.js';
 import { pilotsCommit, markBehind } from './lib/builds.js';
 import { readSettings, saveDigestTo, runDigest } from './lib/digest.js';
+import { runScheduled, readNovaSummary, removeLearned } from './lib/novaPool.js';
 import { signedPost } from './lib/schoolCall.js';
 import { readAudit, writeAudit } from './lib/consoleAudit.js';
 import { relayWebhook, readRelayLog, RELAY_PATH } from './lib/relay.js';
@@ -427,6 +428,19 @@ async function relayLog(request, env) {
   return json(200, { entries: await readRelayLog(env.CONSOLE_KV) });
 }
 
+// 021Fixes / 07: Nova's use per school, from the nightly records.
+// 08: POST { action: 'remove', phrase, noteId } drops a learned wording.
+async function nova(request, env) {
+  if (request.method === 'GET') return json(200, await readNovaSummary(env));
+  if (request.method !== 'POST') return fail(405, 'method_not_allowed', 'Not allowed.');
+  const { body, error } = await readJson(request);
+  if (error) return error;
+  if (body?.action !== 'remove' || typeof body.phrase !== 'string' || typeof body.noteId !== 'string' || body.phrase.length > 120 || body.noteId.length > 60) {
+    return fail(400, 'invalid_body', 'Not a valid request.');
+  }
+  return json(200, await removeLearned(env, { phrase: body.phrase, noteId: body.noteId }));
+}
+
 async function audit(request, env) {
   if (request.method !== 'GET') return fail(405, 'method_not_allowed', 'Not allowed.');
   return json(200, { entries: await readAudit(env.CONSOLE_KV) });
@@ -436,7 +450,7 @@ async function audit(request, env) {
 export const API_ROUTES = {
   '/api/registry': registry, '/api/schools': schools, '/api/settings': settings,
   '/api/logins': logins, '/api/audit': audit, '/api/suspension': suspension, '/api/delete': deleteRequest,
-  '/api/relay': relayLog,
+  '/api/relay': relayLog, '/api/nova': nova,
   '/api/schools/new': newSchool, '/api/schools/setup': finishSetup,
   '/api/jobs': jobs, '/api/jobs/retry': retryJob, '/api/fleet': fleet,
 };
@@ -473,9 +487,14 @@ export default {
     }
   },
 
-  // 013Fixes / 38c: the daily digest (console/wrangler.jsonc triggers).
-  scheduled(_controller, env, ctx) {
-    const job = runDigest(env).then((r) => console.log(JSON.stringify({ level: 'info', msg: 'Console digest', ...r })));
+  // One cron trigger (console/wrangler.jsonc); the time picks the job:
+  // the daily digest (013Fixes / 38c) or Nova's pool (021Fixes / 07).
+  scheduled(controller, env, ctx) {
+    const at = controller?.scheduledTime ?? Date.now();
+    const job = runScheduled(env, at, { runDigest }).then((r) => {
+      console.log(JSON.stringify({ level: 'info', msg: r.job === 'digest' ? 'Console digest' : 'Console scheduled', ...r }));
+      return r;
+    });
     if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(job);
     return job;
   },

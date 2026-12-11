@@ -423,6 +423,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 021Fixes: Nova's day share, usage, unanswered questions, learned
+    // wordings and action previews. Written and read by the Worker only.
+    match /nova/{document=**} {
+      allow read, write: if false;
+    }
+
     // M-Pesa STK Push records — Phase 09.
     //
     // Server-only, including reads. A student polls their payment through

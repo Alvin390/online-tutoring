@@ -23,8 +23,12 @@
     { "name": "LOGIN_LIMITER", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
   ],
 
-  // The daily digest: 04:00 UTC = 07:00 Nairobi.
-  "triggers": { "crons": ["0 4 * * *"] },
+  // ONE trigger (the free plan allows 5 per account: one per school plus this
+  // one); the time picks the job, see console/lib/novaPool.js:
+  //   04:00 UTC the daily digest (07:00 Nairobi); 00:00 / 00:05 Nova's night
+  //   (collect, then the day's shares); 11:00 / 11:05 Nova's afternoon.
+  // After changing it: npx wrangler triggers deploy -c console/wrangler.jsonc
+  "triggers": { "crons": ["0,5 0,4,11 * * *"] },
 
   // 016Fixes / 12: new schools are made at <slug>.<WORKERS_SUBDOMAIN>.workers.dev,
   // by the workflows of this repository.

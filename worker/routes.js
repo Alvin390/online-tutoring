@@ -15,6 +15,10 @@ import schoolLogins from '../api/school/logins.js';
 import authLoginAttempt from '../api/auth/loginAttempt.js';
 
 import billingCard from '../api/billing/card.js';
+import novaChat from '../api/nova/chat.js';
+import novaFeedback from '../api/nova/feedback.js';
+import novaAdmin from '../api/nova/admin.js';
+import platformNova from '../api/platform/nova.js';
 import billingInitialize from '../api/billing/initialize.js';
 import billingManage from '../api/billing/manage.js';
 import billingPayments from '../api/billing/payments.js';
@@ -120,6 +124,10 @@ export const STATIC_ROUTES = {
   '/api/auth/loginAttempt': authLoginAttempt,
 
   '/api/billing/card': billingCard,
+  '/api/nova/chat': novaChat,
+  '/api/nova/feedback': novaFeedback,
+  '/api/nova/admin': novaAdmin,
+  '/api/platform/nova': platformNova,
   '/api/billing/initialize': billingInitialize,
   '/api/billing/manage': billingManage,
   '/api/billing/payments': billingPayments,

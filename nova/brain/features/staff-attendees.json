@@ -1,0 +1,53 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Staff are not counted as students and are never blocked.",
+    "Staff still get the class link."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "A teacher registered as a student. What do I do?",
+      "a": "Tick them on the Students tab and press Mark as staff."
+    }
+  ],
+  "aliases": [
+    "mark as teacher",
+    "teacher registered as student",
+    "staff list",
+    "teachers who join class",
+    "mark as staff"
+  ],
+  "keywords": [
+    "staff",
+    "teacher",
+    "tutor",
+    "mark"
+  ],
+  "related": [
+    "staff-logins",
+    "student-details"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "This is a teacher (staff)",
+    "Mark as staff",
+    "Subjects taught",
+    "You can set them back to student from the Staff tab."
+  ],
+  "verifiedAt": "e33c918",
+  "id": "staff-attendees",
+  "title": "Teachers registered as staff",
+  "tab": "staff",
+  "route": "/dashboard/staff",
+  "summary": "Teachers can register on a session page like students. Mark them as staff so they are not counted as students and are never blocked. They still get the class link.",
+  "steps": [
+    "On the Students tab, edit the teacher and switch on \"This is a teacher (staff)\", or tick them and press Mark as staff.",
+    "The Staff tab then lists them, with their subjects taught.",
+    "To set someone back to a student, do it from the Staff tab."
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": true,
+  "rules": [
+    "A move to a lower plan takes effect at the end of your current period. Nothing is deleted.",
+    "After cancelling you keep everything until the end of the period you paid for, and you are not charged again.",
+    "Features your new plan doesn't include are hidden, not deleted, and come back if you move up again.",
+    "Paystack may take a small check charge when you change card. It is not a payment for your plan."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "If I cancel, do I lose my students?",
+      "a": "No. You keep using everything until your period ends, and your data is kept."
+    },
+    {
+      "q": "How do I upgrade?",
+      "a": "Open Billing and press the plan you want under Choose a plan."
+    }
+  ],
+  "aliases": [
+    "upgrade",
+    "downgrade",
+    "change plan",
+    "cancel subscription",
+    "change card",
+    "switch package",
+    "better package"
+  ],
+  "keywords": [
+    "upgrade",
+    "downgrade",
+    "cancel",
+    "plan",
+    "package",
+    "card",
+    "switch"
+  ],
+  "related": [
+    "billing-renew",
+    "usage-limits"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Choose a plan",
+    "Cancel subscription",
+    "Keep my subscription",
+    "Takes effect at the end of your current period. Nothing is deleted.",
+    "Change card"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "billing-change-plan",
+  "title": "Changing or cancelling your plan",
+  "tab": "billing",
+  "route": "/billing",
+  "summary": "On the Billing page you can move to a higher plan, move to a lower one from the end of your period, cancel, or change the card your plan renews from.",
+  "steps": [
+    "Open Billing from the account menu.",
+    "To change plan, press the plan you want under Choose a plan.",
+    "To cancel, press Cancel subscription, then Yes, cancel. To change your mind before the period ends, press Keep my subscription.",
+    "To change the card, press Change card. Paystack's secure page opens."
+  ]
+}

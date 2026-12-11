@@ -78,6 +78,10 @@ describe('each feature starts at the plan the owner\'s matrix gives it (so far)'
     notes: 'bronze',
     basicBlocks: 'bronze',
     scheduledBlocks: 'silver', // 03: Silver and up (was every plan)
+    // 021Fixes / 01: Nova explains on every plan, shows on Silver, does on Gold.
+    nova: 'bronze',
+    novaShow: 'silver',
+    novaDo: 'gold',
   };
 
   it('starts every feature at the plan that had it', () => {

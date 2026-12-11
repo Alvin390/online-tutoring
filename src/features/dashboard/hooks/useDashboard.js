@@ -20,6 +20,7 @@ import logger from '@utils/logger';
 import { trackStudentDelete, trackCSVExport } from '@utils/analytics';
 import { buildStudentsPdf } from './studentsPdf';
 import { splitStaff } from '../staff/splitStaff';
+import { registerRoster } from '@features/nova/roster/rosterBridge';
 
 // jsPDF is NOT imported statically — see exportToPDF. Phase 10 item 8.
 
@@ -454,6 +455,12 @@ export const useDashboard = () => {
       return { success: false };
     }
   }, [showSuccess, showError]);
+
+  // 021Fixes / 06: Nova reads what the dashboard already holds, through a
+  // getter: no new listener, nothing re-rendered, gone on unmount.
+  const novaRoster = useRef(null);
+  novaRoster.current = { loading, tabs, sessions, studentsBySession, staffBySession, pendingApprovals };
+  useEffect(() => registerRoster(() => novaRoster.current), []);
 
   return {
     studentsBySession,

@@ -1,0 +1,59 @@
+{
+  "planFeature": "targetedSms",
+  "flags": [
+    "sms.enabled"
+  ],
+  "setup": [
+    "smsReady"
+  ],
+  "billing": false,
+  "rules": [
+    "Silver sends to all students. Gold can choose a session, a class, students or staff.",
+    "Parents who asked not to get messages are always left out."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can I text only Form 3 parents?",
+      "a": "Yes, on Gold: under Send to choose A class and pick Form 3."
+    }
+  ],
+  "aliases": [
+    "sms one class",
+    "sms one session",
+    "text some parents",
+    "message selected students",
+    "sms staff",
+    "message teachers"
+  ],
+  "keywords": [
+    "choose",
+    "select",
+    "class",
+    "session",
+    "staff",
+    "some"
+  ],
+  "related": [
+    "sms-send"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "A session",
+    "A class",
+    "Choose students",
+    "Staff (teachers)"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "sms-choose",
+  "title": "Choosing who gets an SMS",
+  "tab": "whatsapp",
+  "route": "/dashboard/whatsapp",
+  "summary": "On Gold you can send an SMS to one session, one class, the students you pick, or your staff, instead of everyone.",
+  "steps": [
+    "Open the Messages tab, press Write a message and choose SMS.",
+    "Under Send to, choose A session, A class, Choose students or Staff (teachers).",
+    "Pick who, write the message and send."
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "planFeature": "feePayments",
+  "flags": [
+    "fees.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Complete payment records their whole balance as paid. Partial payment records what you type, and the rest stays owing.",
+    "Paying the whole balance lifts a fee block by itself.",
+    "Approving several can be undone for 30 minutes from Recent actions."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "The parent paid only half. What do I do?",
+      "a": "Press Approve, choose Partial payment and type the amount. The rest stays owing."
+    }
+  ],
+  "aliases": [
+    "approve payment",
+    "mpesa message",
+    "confirm payment",
+    "payment receipt",
+    "mpesa confirmation",
+    "receipt to review",
+    "student paid",
+    "parent paid"
+  ],
+  "keywords": [
+    "receipt",
+    "mpesa",
+    "payment",
+    "paid",
+    "confirm",
+    "message",
+    "code"
+  ],
+  "related": [
+    "record-payment",
+    "fee-balances",
+    "blocking",
+    "mpesa-one-use"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Receipt to review",
+    "Approve receipts",
+    "Complete payment",
+    "Partial payment",
+    "Amount paid (KES)",
+    "New Payment Receipt (Pending)"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "receipts",
+  "title": "Approving M-Pesa payment messages",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Students paste their whole M-Pesa message on the class page. You approve it as a complete or partial payment, and the amount goes onto their fees.",
+  "steps": [
+    "On the Students tab, press the Receipt to review filter, or look for New Payment Receipt (Pending) on a student's row.",
+    "Press Approve on the row.",
+    "Choose Complete payment, or Partial payment and type the Amount paid (KES). Then confirm.",
+    "For several at once, tick them under Receipt to review and press Approve receipts.",
+    "To refuse a message, press Decline on the row."
+  ]
+}

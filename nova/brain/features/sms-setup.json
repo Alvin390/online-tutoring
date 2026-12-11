@@ -1,0 +1,63 @@
+{
+  "planFeature": "bulkSms",
+  "flags": [
+    "sms.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Every login shares the same SMS setup.",
+    "Your plan includes SMS units for each billing period; extra units carry over.",
+    "When units run out, sending stops until more are added."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Why can't I send SMS?",
+      "a": "SMS must be set up first: save your school name and send a test to your phone on the Messages tab. If units are used up, ask for more through Help & feedback."
+    },
+    {
+      "q": "How do I get more SMS units?",
+      "a": "Ask through Help & feedback."
+    }
+  ],
+  "aliases": [
+    "set up sms",
+    "sms not working",
+    "cannot send sms",
+    "sms units",
+    "buy sms",
+    "more sms",
+    "sender name"
+  ],
+  "keywords": [
+    "setup",
+    "units",
+    "test",
+    "credit",
+    "name",
+    "sms"
+  ],
+  "related": [
+    "sms-send"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Set up SMS first",
+    "Did it arrive?",
+    "Send again",
+    "Not enough SMS units. Contact us for more."
+  ],
+  "verifiedAt": "e33c918",
+  "id": "sms-setup",
+  "title": "Setting up SMS and SMS units",
+  "tab": "whatsapp",
+  "route": "/dashboard/whatsapp",
+  "summary": "Before the first SMS, set it up once: save your school name (it starts your messages) and send a test to your phone. Your plan includes SMS units for each period.",
+  "steps": [
+    "Open the Messages tab. Set up SMS first shows the two steps.",
+    "Type your School name and save it.",
+    "Type your phone number and send the test. When Did it arrive? shows, confirm it, or press Send again."
+  ]
+}

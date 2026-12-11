@@ -1,0 +1,74 @@
+{
+  "planFeature": null,
+  "flags": [],
+  "setup": [],
+  "billing": true,
+  "rules": [
+    "A card renews by itself each month. M-Pesa does not: pay by hand each month.",
+    "Paying early adds the new month after the current one, so no days are lost.",
+    "If the period ends unpaid, a short grace period follows, then the account is locked.",
+    "While the account is locked, students see that classes are temporarily unavailable. Renewing restores everything at once."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Will I lose my students if my account is locked?",
+      "a": "No. None of your data is touched, and renewing restores everything at once."
+    },
+    {
+      "q": "Does M-Pesa renew automatically?",
+      "a": "No. With M-Pesa you renew by hand each month. A card renews by itself."
+    }
+  ],
+  "aliases": [
+    "renew",
+    "renew subscription",
+    "pay for the app",
+    "pay subscription",
+    "account locked",
+    "unlock my account",
+    "my account is locked",
+    "grace period",
+    "pay for the system",
+    "renew by mpesa",
+    "renew my plan",
+    "renew plan",
+    "pay for next month",
+    "pay for my plan",
+    "extend my plan"
+  ],
+  "keywords": [
+    "renew",
+    "subscription",
+    "billing",
+    "locked",
+    "paystack",
+    "card",
+    "mpesa"
+  ],
+  "related": [
+    "billing-change-plan",
+    "usage-limits"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Billing",
+    "How would you like to pay?",
+    "Your account is locked",
+    "Renew now",
+    "Payment received. Thank you!"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "billing-renew",
+  "title": "Renewing your plan",
+  "tab": "billing",
+  "route": "/billing",
+  "summary": "Renew on the Billing page by card or M-Pesa. A card renews by itself each month; M-Pesa is paid by hand. Near the end of your period a red reminder with Renew now appears.",
+  "steps": [
+    "Open Billing from the account menu, or press Renew now on the reminder.",
+    "Under How would you like to pay?, choose Card or M-Pesa.",
+    "Press your plan. Paystack's secure page opens for the card or M-Pesa details.",
+    "When it's done you see Payment received. Thank you!"
+  ]
+}

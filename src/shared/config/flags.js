@@ -79,6 +79,15 @@ export const DEFAULT_FLAGS = {
   // 014Fixes / 08: 'student.fixNumber' is gone. Code-first registration and
   // moving to another number follow checkin.admissionNumbers alone (one
   // switch); a stored 'student.fixNumber' is ignored like any unknown key.
+
+  // --- 021Fixes ---
+  /**
+   * Nova, the in-app assistant (dashboard and Billing). Off for schools that
+   * existed before it; new schools start with it on (NEW_SCHOOL_FLAGS). The
+   * superadmin's Nova tab turns it on or off; off hides the button and the
+   * endpoints refuse.
+   */
+  'nova.enabled': false,
 };
 
 export const FLAG_KEYS = Object.freeze(Object.keys(DEFAULT_FLAGS));

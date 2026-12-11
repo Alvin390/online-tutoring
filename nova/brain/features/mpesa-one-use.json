@@ -1,0 +1,68 @@
+{
+  "planFeature": "feePayments",
+  "flags": [
+    "fees.enabled",
+    "payments.oneUsePerMpesa"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "With this rule on, each M-Pesa message can be used once in the whole school. A message already used by another student is refused.",
+    "Refused messages wait under Refused payments, on the Students tab and on Approvals. Nothing is lost.",
+    "Accept a refused message only when it really is theirs, for example siblings sharing one payment."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "A student says their M-Pesa message was refused.",
+      "a": "It was already used by another student. Press Show refused under Refused payments, find it, and press Accept if it really is theirs, for example siblings sharing one payment."
+    },
+    {
+      "q": "Two siblings paid with one M-Pesa message.",
+      "a": "The second one is refused at first. Find it under Refused payments and press Accept."
+    }
+  ],
+  "aliases": [
+    "mpesa message refused",
+    "payment refused",
+    "code already used",
+    "message already used",
+    "same mpesa message",
+    "siblings one payment",
+    "refused payments",
+    "used twice"
+  ],
+  "keywords": [
+    "refused",
+    "used",
+    "twice",
+    "siblings",
+    "same",
+    "duplicate",
+    "once",
+    "accept"
+  ],
+  "related": [
+    "receipts",
+    "duplicates"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Refused payments",
+    "Show refused",
+    "Accept",
+    "M-Pesa messages refused because they were already used. Accept one that really is theirs (for example, siblings)."
+  ],
+  "verifiedAt": "e33c918",
+  "id": "mpesa-one-use",
+  "title": "M-Pesa messages used only once",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Each M-Pesa message can pay for one student only, so a copied message can't clear someone else's fees. One that was already used is refused, and you can still Accept it when it really is theirs.",
+  "steps": [
+    "On the Students tab (or Approvals), find Refused payments and press Show refused.",
+    "Check the message and who used it before.",
+    "Press Accept if it really belongs to this student, for example siblings sharing one payment."
+  ]
+}

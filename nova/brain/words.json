@@ -1,0 +1,404 @@
+{
+  "synonyms": {
+    "find": [
+      "search",
+      "look",
+      "lookup",
+      "locate",
+      "finding",
+      "searching"
+    ],
+    "student": [
+      "learner",
+      "pupil",
+      "kid",
+      "child",
+      "children"
+    ],
+    "renew": [
+      "renewal",
+      "renewing",
+      "subscription",
+      "subscribe"
+    ],
+    "link": [
+      "url",
+      "links"
+    ],
+    "class": [
+      "lesson",
+      "lessons",
+      "classes"
+    ],
+    "block": [
+      "kick",
+      "ban",
+      "suspend",
+      "lockout",
+      "blocking",
+      "blocked"
+    ],
+    "approve": [
+      "accept",
+      "admit",
+      "approval",
+      "approving",
+      "approved",
+      "authorise",
+      "authorize"
+    ],
+    "waiting": [
+      "pending",
+      "awaiting",
+      "queue"
+    ],
+    "duplicate": [
+      "double",
+      "twice",
+      "duplicated",
+      "dup"
+    ],
+    "note": [
+      "comment",
+      "remark",
+      "notes",
+      "comments",
+      "remarks"
+    ],
+    "export": [
+      "download",
+      "pdf",
+      "print"
+    ],
+    "login": [
+      "logins",
+      "account",
+      "user",
+      "username",
+      "signin"
+    ],
+    "session": [
+      "sessions",
+      "shift"
+    ],
+    "reminder": [
+      "reminders",
+      "alert",
+      "alerts",
+      "notification"
+    ],
+    "limit": [
+      "limits",
+      "capacity",
+      "allowance",
+      "maximum",
+      "max",
+      "quota"
+    ],
+    "register": [
+      "registration",
+      "signup",
+      "enrol",
+      "enroll",
+      "registering",
+      "registered"
+    ],
+    "schedule": [
+      "scheduled",
+      "scheduling",
+      "later",
+      "automatically",
+      "automatic"
+    ],
+    "undo": [
+      "revert",
+      "reverse"
+    ],
+    "delete": [
+      "remove",
+      "erase",
+      "deleting"
+    ],
+    "edit": [
+      "change",
+      "update",
+      "modify",
+      "correct",
+      "fix",
+      "editing"
+    ],
+    "staff": [
+      "tutor",
+      "tutors"
+    ],
+    "subject": [
+      "subjects",
+      "course",
+      "courses"
+    ],
+    "time": [
+      "times",
+      "timetable",
+      "hour",
+      "hours"
+    ],
+    "pay": [
+      "paid",
+      "paying",
+      "pays",
+      "payment",
+      "payments"
+    ],
+    "balance": [
+      "arrears",
+      "deni",
+      "owing",
+      "owes",
+      "owe",
+      "outstanding",
+      "debt"
+    ],
+    "receipt": [
+      "receipts",
+      "confirmation"
+    ],
+    "sms": [
+      "text",
+      "texts",
+      "jumbe"
+    ],
+    "calendar": [
+      "ratiba",
+      "calender"
+    ],
+    "invoice": [
+      "invoices",
+      "bill",
+      "bills"
+    ],
+    "upgrade": [
+      "upgrading",
+      "upgraded"
+    ],
+    "downgrade": [
+      "downgrading",
+      "downgraded"
+    ],
+    "cancel": [
+      "cancelling",
+      "canceling",
+      "cancelled",
+      "canceled"
+    ],
+    "bug": [
+      "bugs",
+      "broken",
+      "error",
+      "glitch",
+      "issue"
+    ],
+    "whatsapp": [
+      "wa",
+      "watsap",
+      "whatsap"
+    ],
+    "parent": [
+      "parents",
+      "mzazi",
+      "wazazi",
+      "guardian",
+      "guardians"
+    ],
+    "plan": [
+      "package",
+      "packages",
+      "plans",
+      "tier"
+    ],
+    "event": [
+      "events"
+    ],
+    "cannot": [
+      "cant",
+      "unable",
+      "wont",
+      "doesnt",
+      "isnt",
+      "didnt",
+      "couldnt"
+    ],
+    "part": [
+      "half",
+      "partial",
+      "partly",
+      "partially"
+    ]
+  },
+  "swahili": {
+    "wapi": "where",
+    "ya": "",
+    "wa": "",
+    "kwa": "",
+    "na": "",
+    "ni": "",
+    "kwenye": "",
+    "za": "",
+    "la": "",
+    "mwanafunzi": "student",
+    "wanafunzi": "student",
+    "tafuta": "find",
+    "kutafuta": "find",
+    "natafuta": "find",
+    "darasa": "class",
+    "madarasa": "class",
+    "kiungo": "link",
+    "naweka": "",
+    "kuweka": "",
+    "weka": "",
+    "nifanye": "",
+    "nini": "",
+    "aje": "",
+    "vipi": "",
+    "jinsi": "",
+    "nawezaje": "",
+    "nataka": "",
+    "kulipa": "pay",
+    "lipa": "pay",
+    "kulipia": "pay",
+    "malipo": "payment",
+    "zuia": "block",
+    "kuzuia": "block",
+    "nablock": "block",
+    "blocki": "block",
+    "fungia": "block",
+    "kubali": "approve",
+    "kukubali": "approve",
+    "kuidhinisha": "approve",
+    "idhinisha": "approve",
+    "wanaosubiri": "waiting",
+    "subiri": "waiting",
+    "wapya": "new",
+    "jiandikisha": "register",
+    "kujiandikisha": "register",
+    "usajili": "registration",
+    "namba": "number",
+    "nambari": "number",
+    "simu": "phone",
+    "mwalimu": "teacher",
+    "walimu": "teacher",
+    "maelezo": "note",
+    "kumbukumbu": "note",
+    "futa": "delete",
+    "kufuta": "delete",
+    "badilisha": "change",
+    "kubadilisha": "change",
+    "muda": "time",
+    "saa": "time",
+    "somo": "subject",
+    "masomo": "subject",
+    "kipindi": "session",
+    "vipindi": "session",
+    "pakua": "download",
+    "chapisha": "print",
+    "orodha": "list",
+    "ada": "fee",
+    "karo": "fee",
+    "amelipa": "paid",
+    "wamelipa": "paid",
+    "hawajalipa": "unpaid",
+    "tuma": "send",
+    "kutuma": "send",
+    "ujumbe": "sms",
+    "barua": "message",
+    "kalenda": "calendar",
+    "tarehe": "date",
+    "likizo": "holiday",
+    "jisajili": "register",
+    "lipia": "pay"
+  },
+  "stop": [
+    "a",
+    "an",
+    "the",
+    "i",
+    "me",
+    "my",
+    "we",
+    "our",
+    "you",
+    "your",
+    "to",
+    "do",
+    "does",
+    "did",
+    "how",
+    "what",
+    "where",
+    "when",
+    "which",
+    "who",
+    "why",
+    "can",
+    "could",
+    "is",
+    "are",
+    "am",
+    "be",
+    "it",
+    "this",
+    "that",
+    "of",
+    "for",
+    "in",
+    "on",
+    "at",
+    "with",
+    "and",
+    "or",
+    "please",
+    "want",
+    "need",
+    "get",
+    "put",
+    "page",
+    "there",
+    "here",
+    "from",
+    "by",
+    "about",
+    "will",
+    "should",
+    "would",
+    "so",
+    "if",
+    "any",
+    "some",
+    "one",
+    "not",
+    "have",
+    "has",
+    "had",
+    "ones",
+    "them",
+    "they",
+    "their",
+    "he",
+    "she",
+    "his",
+    "her",
+    "its",
+    "was",
+    "were",
+    "been",
+    "then",
+    "than",
+    "just",
+    "also",
+    "yet",
+    "still",
+    "already",
+    "those",
+    "these",
+    "out"
+  ]
+}

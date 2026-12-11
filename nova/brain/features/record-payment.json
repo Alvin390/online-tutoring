@@ -1,0 +1,68 @@
+{
+  "planFeature": "feePayments",
+  "flags": [
+    "fees.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Entries are never edited or deleted, only reversed, and a reason is required.",
+    "Staff are never charged.",
+    "A full payment lifts a fee block by itself."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "I recorded the wrong amount.",
+      "a": "Press Reverse on that entry, give the reason, then record the right amount."
+    },
+    {
+      "q": "A parent paid cash. How do I record it?",
+      "a": "Open the student's Fees, press Record payment, type the amount and choose Cash."
+    }
+  ],
+  "aliases": [
+    "record payment",
+    "cash payment",
+    "bank payment",
+    "add payment",
+    "wrong amount",
+    "undo payment",
+    "reverse payment",
+    "fee statement"
+  ],
+  "keywords": [
+    "record",
+    "cash",
+    "bank",
+    "reverse",
+    "statement",
+    "payment",
+    "reference"
+  ],
+  "related": [
+    "receipts",
+    "fee-balances"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "Record payment",
+    "How was it paid?",
+    "Reverse this entry",
+    "Statement",
+    "Amount (KES)"
+  ],
+  "verifiedAt": "e33c918",
+  "id": "record-payment",
+  "title": "Recording or reversing a payment",
+  "tab": "students",
+  "route": "/dashboard/students",
+  "summary": "Record cash, M-Pesa or bank payments yourself from a student's Fees tab. A mistake is never edited away: you reverse the entry with a reason, so the history stays honest.",
+  "steps": [
+    "Press the student's row on the Students tab and open Fees.",
+    "Press Record payment.",
+    "Type the Amount (KES), choose How was it paid? (Cash, M-Pesa or Bank), add the M-Pesa code or bank slip number under Reference, and save.",
+    "To undo a wrong entry, press Reverse on it, type why, and confirm. It stays in the Statement marked Reversed."
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "planFeature": "whatsappOneToOne",
+  "flags": [],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "WhatsApp goes to one person at a time; there are no group or bulk WhatsApp messages.",
+    "It is sent from your own WhatsApp, so it costs no SMS units.",
+    "Parents who asked not to get messages can't be picked."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Can I WhatsApp all parents at once?",
+      "a": "No, WhatsApp is one person at a time. To reach everyone, send an SMS."
+    }
+  ],
+  "aliases": [
+    "whatsapp a parent",
+    "send whatsapp",
+    "whatsapp message",
+    "message one parent",
+    "whatsapp group"
+  ],
+  "keywords": [
+    "whatsapp",
+    "one",
+    "parent",
+    "free"
+  ],
+  "related": [
+    "sms-send"
+  ],
+  "tours": [],
+  "uiLabels": [
+    "WhatsApp (one person)",
+    "Open WhatsApp",
+    "One student or staff member at a time, from your own WhatsApp. Free."
+  ],
+  "verifiedAt": "e33c918",
+  "id": "whatsapp-one",
+  "title": "WhatsApp one parent",
+  "tab": "whatsapp",
+  "route": "/dashboard/whatsapp",
+  "summary": "Message one student's parent or one staff member on WhatsApp, from your own phone, for free. It opens WhatsApp with the message ready.",
+  "steps": [
+    "Open the Messages tab and press Write a message.",
+    "Choose WhatsApp (one person).",
+    "Pick the person, write the message, and press Open WhatsApp.",
+    "Press send in WhatsApp."
+  ]
+}

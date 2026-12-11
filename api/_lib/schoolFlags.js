@@ -25,6 +25,8 @@ export const NEW_SCHOOL_FLAGS = Object.freeze({
   'checkin.admissionNumbers': false,
   'sms.enabled': true,
   'payments.oneUsePerMpesa': true,
+  // 021Fixes: new schools start with Nova on (owner).
+  'nova.enabled': true,
 });
 
 /**

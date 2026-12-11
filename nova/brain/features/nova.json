@@ -1,0 +1,57 @@
+{
+  "planFeature": "nova",
+  "flags": [
+    "nova.enabled"
+  ],
+  "setup": [],
+  "billing": false,
+  "rules": [
+    "Nova only knows this app. It can't help with homework or general questions.",
+    "Nova is an AI and can make mistakes, so check anything important.",
+    "Your questions are not used to train AI. The chat is kept in this browser tab until you close it or press New chat.",
+    "Each school has a daily number of questions. When they run out, Nova rests until 3:00 am."
+  ],
+  "limits": [],
+  "errors": [],
+  "faqs": [
+    {
+      "q": "Why did Nova stop answering?",
+      "a": "Your school's questions for today are used up. Nova is back at 3:00 am."
+    },
+    {
+      "q": "Nova gave a wrong answer.",
+      "a": "Press the thumbs down under the answer. It helps us fix it."
+    }
+  ],
+  "aliases": [
+    "nova",
+    "assistant",
+    "chatbot",
+    "ask a question",
+    "ai helper"
+  ],
+  "keywords": [
+    "nova",
+    "assistant",
+    "chatbot",
+    "ai",
+    "helper"
+  ],
+  "related": [
+    "help-reports"
+  ],
+  "tours": [],
+  "uiLabels": [],
+  "verifiedAt": "e33c918",
+  "id": "nova",
+  "title": "Nova, your dashboard helper",
+  "tab": "general",
+  "route": "/dashboard/students",
+  "summary": "Nova answers questions about this app, step by step, in English or Swahili. Open it with the round button at the bottom right of the dashboard.",
+  "steps": [
+    "Press the round Nova button at the bottom right.",
+    "Type your question, in your own words, and send.",
+    "If Nova offers choices, press the one you meant. It learns from your choice.",
+    "Press New chat to start again."
+  ]
+}

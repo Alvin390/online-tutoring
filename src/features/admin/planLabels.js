@@ -15,6 +15,9 @@ export const FEATURE_LABELS = {
   whatsappOneToOne: 'WhatsApp to one person',
   whatsappCampaigns: 'WhatsApp campaigns (retired)',
   mpesaStk: 'M-Pesa Pay now (STK)',
+  nova: 'Nova answers questions',
+  novaShow: 'Nova tours',
+  novaDo: 'Nova actions',
 };
 
 export const LIMIT_LABELS = {
