@@ -274,6 +274,14 @@ describe('update', () => {
     expect(batch._writes[0].updateMask.fieldPaths).toEqual(['recurrence.until']);
   });
 
+  it('a counter keyed by date inside a map (021Fixes / 08: gap byDay)', () => {
+    const batch = db().batch();
+    batch.set(ref(), { byDay: { '2026-12-11': fs.FieldValue.increment(1) }, status: 'open' }, { merge: true });
+
+    expect(batch._writes[0].updateMask.fieldPaths).toEqual(['status']);
+    expect(batch._writes[0].updateTransforms).toEqual([{ fieldPath: 'byDay.`2026-12-11`', increment: { integerValue: '1' } }]);
+  });
+
   it('set with merge keeps a dotted key as ONE field (the flag names: nova.enabled)', () => {
     // 021Fixes / 07: Superadmin -> Nova writes config/flags this way; a nested
     // `nova: { enabled }` would leave getFlags()['nova.enabled'] unchanged.

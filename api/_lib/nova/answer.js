@@ -172,7 +172,8 @@ export async function answerQuestion(input, ctx) {
     if (r.ok && r.json?.intent === 'off_topic') {
       return { ...out, mode: 'ai', intent: 'off_topic', reply: fixed('off_topic', TEXT.offTopic[uiLang]) };
     }
-    return { ...out, mode: r.ok ? 'ai' : 'none', gap: gapOf('no_match'), reply: fixed('gap', TEXT.gap[uiLang]) };
+    // 08: when the AI couldn't be asked, the email says "Nova or AI problem".
+    return { ...out, mode: r.ok ? 'ai' : 'none', gap: gapOf(r.ok || r.reason === 'pool_empty' ? 'no_match' : 'ai_error'), reply: fixed('gap', TEXT.gap[uiLang]) };
   }
 
   // 6. Availability, preferring what the teacher can use.

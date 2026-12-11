@@ -158,6 +158,7 @@ ${jobsMarkup}
       <p class="muted" id="nova-note">No figures yet: the first come in at 03:00 Nairobi.</p>
       <div class="scroll"><table aria-label="Nova by school"><thead><tr><th>School</th><th>Questions (yesterday / 7 days)</th><th>AI / written (7 days)</th><th>Neurons yesterday (% of share)</th><th>👍 / 👎 (7 days, 👎 per answer)</th><th>Didn't match</th><th>Unanswered</th></tr></thead><tbody id="nova-rows"></tbody></table></div>
       <p class="muted">A red row: 👎 on more than 1 answer in 10, over 30 or more answers. Time to look at a better model.</p>
+      <p><button type="button" id="nova-copy" hidden>Copy for Claude</button> <span class="muted" id="nova-copied" role="status"></span></p>
       <h3>Learned wordings</h3>
       <p class="muted">Wordings 3 different teachers matched to the same answer by picking a "Did you mean…" choice. Every school uses them. Remove one that points to the wrong answer: the schools drop it at 03:00 Nairobi.</p>
       <ul id="nova-learned"></ul>
@@ -378,6 +379,12 @@ ${jobsMarkup}
       cell(tr, fmt(r.week.mismatch)); cell(tr, fmt(r.week.unanswered));
       body.appendChild(tr);
     }
+    const copy = $('nova-copy');
+    copy.hidden = !s.forClaude;
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(s.forClaude); $('nova-copied').textContent = 'Copied: paste it to Claude.'; }
+      catch { $('nova-copied').textContent = 'Could not copy here.'; }
+    };
     const learnedList = $('nova-learned'); learnedList.textContent = '';
     const learned = s.learned || { learnedWords: [], conflicts: [] };
     for (const w of learned.learnedWords) {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { pageHtml } from '../../../console/page.js';
-import { novaSummary } from '../../../console/lib/novaPool.js';
+import { novaSummary, forClaude } from '../../../console/lib/novaPool.js';
 
 /**
  * 021Fixes / 07 — the console's Nova section: per school, yesterday and the
@@ -32,11 +32,26 @@ describe('novaSummary', () => {
   });
 });
 
+describe('Copy for Claude (08)', () => {
+  it('each question once per school at its latest count (the nightly lists are all-time), most asked first, masked again', () => {
+    const d = {
+      '2026-12-11': { date: '2026-12-11', schools: { a: { name: 'Hill School', gaps: [{ sample: 'print receipts', count: 5, tab: 'fees', reason: 'no_match' }, { sample: 'pay 0712345678 QHX12AB3CD', count: 1, tab: 'fees', reason: 'no_match' }] } } },
+      '2026-12-10': { date: '2026-12-10', schools: { a: { name: 'Hill School', gaps: [{ sample: 'print receipts', count: 4, tab: 'fees', reason: 'no_match' }] }, b: { name: 'Lake School', gaps: [{ sample: 'print receipts', count: 2, tab: 'fees', reason: 'mismatch' }] } } },
+    };
+    const text = forClaude(d);
+    expect(text).toMatch(/^Nova: questions it couldn't answer, last 7 days/);
+    const lines = text.split('\n').filter((l) => l.startsWith('- '));
+    expect(lines[0]).toBe('- "print receipts" · 5 times · Hill School · fees · no_match');
+    expect(lines).toHaveLength(3);
+    expect(text).not.toMatch(/\d{6,}|QHX12AB3CD/);
+  });
+});
+
 describe('the Nova section on the page', () => {
   it('shows a row per school, red when flagged', async () => {
     const html = pageHtml('n');
     document.documentElement.innerHTML = html.slice(html.indexOf('<head>'), html.lastIndexOf('</html>'));
-    const summary = { ...novaSummary({ days, shares, now: NOW, pool: 9000 }), learned: { learnedWords: [{ phrase: 'time', noteId: 'sessions-classes' }], conflicts: [] } };
+    const summary = { ...novaSummary({ days, shares, now: NOW, pool: 9000 }), learned: { learnedWords: [{ phrase: 'time', noteId: 'sessions-classes' }], conflicts: [] }, forClaude: 'Nova: questions...' };
     vi.stubGlobal('fetch', vi.fn(async (path) => {
       const body = path === '/api/registry' ? { schools: [] } : path === '/api/schools' ? { rows: [], checkedAt: 0 } : path === '/api/relay' ? { entries: [] } : path === '/api/nova' ? summary : {};
       return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -49,6 +64,7 @@ describe('the Nova section on the page', () => {
     expect(rows[1].className).toBe('bad');
     expect([...document.querySelectorAll('#nova-learned li')].map((li) => li.firstChild.textContent)).toEqual(['“time” → sessions-classes']);
     expect(document.querySelector('#nova-learned li button').textContent).toBe('Remove');
+    expect(document.getElementById('nova-copy').hidden).toBe(false);
     expect(document.getElementById('nova-note').textContent).toMatch(/9,000 neurons a day.*Yesterday 2,800 of them were used.*ran out before 6 pm on 1 of the last 2 days/);
   });
 });

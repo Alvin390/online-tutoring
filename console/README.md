@@ -20,6 +20,8 @@ It is a separate Cloudflare Worker (`online-tutoring-console`), deployed by hand
   - **At 14:00 Nairobi** what is left of the pool goes to the schools that have used 80% or more of their share.
   - **The Nova section** of the page shows each school's last 7 days. A red row means 👎 on more than 1 answer in 10, over 30 or more answers.
   - **The weekly alert:** when the pool runs out before 6 pm on 3 of the last 7 days, the digest address gets one email (at most once a week).
+  - **Learned wordings** (021Fixes / 08): when 3 different teachers (any schools, demo schools excluded) pick the same "Did you mean…" choice for the same wording, every school learns it at 03:00. The Nova section lists them, each with **Remove** (the schools drop it at the next 03:00).
+  - **Copy for Claude:** the past week's unanswered questions across the schools, masked, as text to paste to Claude, who adds the notes for the next release. Each school's report recipient also gets them by email every morning, and an email straight away when a teacher presses "Doesn't match my screen".
 - **One cron trigger** runs all of this (`0,5 0,4,11 * * *`); the time picks the job (`console/lib/novaPool.js`). The free plan allows 5 cron triggers per account, one per school plus this one. After changing the schedule, run `npx wrangler triggers deploy -c console/wrangler.jsonc`.
   - **The address** is set on the page.
   - **It isn't sent** when nothing needs a look, or when no address is set.

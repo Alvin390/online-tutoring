@@ -6,6 +6,9 @@ import { getDb, FieldValue } from '../_lib/firebaseAdmin.js';
 import { getFlags } from '../_lib/flags.js';
 import { schoolPlan } from '../_lib/schoolPlan.js';
 import { runtimeModes } from '../_lib/runtimeModes.js';
+import { retrieveNotes } from '../_lib/nova/retrieve.js';
+import { stripTokens } from '../_lib/nova/studentIntent.js';
+import { isOpenGap } from '../_lib/nova/gapDigest.js';
 
 /**
  * POST /api/platform/nova — 021Fixes / 07. The console's side of Nova on this
@@ -37,12 +40,28 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 async function collect(db, day) {
   const [usageSnap, gapSnap, phraseSnap, flags, plan] = await Promise.all([
     db.doc(`nova/usage/days/${day}`).get(),
-    db.collection('nova/gaps/items').orderBy('count', 'desc').limit(GAPS).get(),
+    // More than shown: resolved and quiet ones are dropped in code (no
+    // composite index on status + count).
+    db.collection('nova/gaps/items').orderBy('count', 'desc').limit(GAPS * 3).get(),
     db.collection('nova/learning/phrases').orderBy('lastAt', 'desc').limit(PHRASES).get(),
     getFlags(),
     schoolPlan(db),
   ]);
   const u = usageSnap.exists ? usageSnap.data() : {};
+  // 08: a "not in the notes" gap a release now answers is resolved (the
+  // other reasons had a note when recorded, so this test says nothing about
+  // them: they leave the lists after 30 quiet days). It opens again if asked
+  // again and still unanswered.
+  const now = Date.now();
+  const open = [];
+  const resolve = [];
+  for (const d of gapSnap.docs) {
+    const g = d.data();
+    if (!isOpenGap(g, now)) continue;
+    if (g.reason === 'no_match' && retrieveNotes(stripTokens(String(g.sample ?? ''))).length) { resolve.push(d.ref); continue; }
+    open.push(g);
+  }
+  if (resolve.length) await Promise.all(resolve.map((ref) => ref.set({ status: 'resolved', resolvedAt: new Date(now) }, { merge: true })));
   const feedback = u.feedback ?? {};
   return {
     date: day,
@@ -62,8 +81,7 @@ async function collect(db, day) {
     cooldowns: num(u.cooldowns),
     unanswered: num(u.unanswered),
     poolEmptyAt: typeof u.poolEmptyAt === 'number' ? u.poolEmptyAt : null,
-    gaps: gapSnap.docs.map((d) => {
-      const g = d.data();
+    gaps: open.slice(0, GAPS).map((g) => {
       return { sample: String(g.sample ?? ''), count: num(g.count), tab: g.tab ?? null, reason: g.reason ?? null };
     }),
     // 08: wordings teachers taught by picking a chip, for the console to

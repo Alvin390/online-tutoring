@@ -3,6 +3,7 @@ import { getDb } from '../_lib/firebaseAdmin.js';
 import { z } from '../_lib/validate.js';
 import { getFlags, __resetFlagCache } from '../_lib/flags.js';
 import { tryWriteAudit } from '../_lib/audit.js';
+import { isOpenGap } from '../_lib/nova/gapDigest.js';
 
 /**
  * POST /api/nova/admin — 021Fixes / 07. The superadmin's Nova tab:
@@ -28,7 +29,7 @@ async function view(db) {
   const [state, daySnap, gapSnap, flags] = await Promise.all([
     db.doc('nova/state').get(),
     db.collection('nova/usage/days').where('date', '>=', oldest).orderBy('date', 'desc').limit(DAYS).get(),
-    db.collection('nova/gaps/items').orderBy('count', 'desc').limit(GAPS).get(),
+    db.collection('nova/gaps/items').orderBy('count', 'desc').limit(GAPS * 2).get(),
     getFlags(),
   ]);
   const s = state.exists ? state.data() : {};
@@ -46,8 +47,7 @@ async function view(db) {
     enabled: flags['nova.enabled'] === true,
     today: { date: today, share, used, left: Math.max(0, share - used), resetsAt: new Date(resetsAt).toISOString(), aiDownSince: typeof s.aiDownSince === 'number' ? s.aiDownSince : null },
     days,
-    gaps: gapSnap.docs.map((d) => {
-      const g = d.data();
+    gaps: gapSnap.docs.map((d) => d.data()).filter((g) => isOpenGap(g, now)).slice(0, GAPS).map((g) => {
       return { sample: String(g.sample ?? ''), count: num(g.count), tab: g.tab ?? null, reason: g.reason ?? null, lastAt: ms(g.lastAt) };
     }),
   };

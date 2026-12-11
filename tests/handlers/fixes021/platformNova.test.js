@@ -56,7 +56,7 @@ describe('the console link', () => {
       feedback: { up: 4, down: 1, mismatch: 1 }, byIntent: { how_to: 9, student: 3 },
     });
     for (let i = 0; i < 25; i += 1) {
-      await db.doc(`nova/gaps/items/g${i}`).set({ count: i + 1, sample: `question ${i} [number]`, tab: 'fees', reason: 'no_match', plan: 'silver', lastAt: new Date() });
+      await db.doc(`nova/gaps/items/g${i}`).set({ count: i + 1, sample: `plonk wibble ${i} [number]`, tab: 'fees', reason: 'no_match', plan: 'silver', lastAt: new Date() });
     }
     const res = await signed({ action: 'collect', date: today() });
     expect(res.status).toBe(200);
@@ -66,7 +66,7 @@ describe('the console link', () => {
       up: 4, down: 1, mismatch: 1, poolEmptyAt: Date.parse(`${today()}T10:00:00Z`), phrases: [],
     });
     expect(res.body.gaps).toHaveLength(20);
-    expect(res.body.gaps[0]).toEqual({ sample: 'question 24 [number]', count: 25, tab: 'fees', reason: 'no_match' });
+    expect(res.body.gaps[0]).toEqual({ sample: 'plonk wibble 24 [number]', count: 25, tab: 'fees', reason: 'no_match' });
   });
   it('collect: the wordings teachers taught, most recent first, at most 5 teachers each, and whether the school is a demo (08)', async () => {
     await db.doc('nova/learning/phrases/p1').set({ phrase: 'time', noteId: 'sessions-classes', teachers: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'], lastAt: new Date(Date.now() - 1000) });
@@ -76,6 +76,18 @@ describe('the console link', () => {
     expect(res.body.phrases.map((p) => p.phrase)).toEqual(['money', 'time']);
     expect(res.body.phrases[1]).toMatchObject({ noteId: 'sessions-classes', teachers: ['a1', 'a2', 'a3', 'a4', 'a5'] });
     expect(typeof res.body.phrases[1].lastAt).toBe('number');
+  });
+  it('collect resolves a "not in the notes" gap a release now answers; other reasons stay open (08)', async () => {
+    const base = { count: 5, tab: 'students', plan: 'silver', status: 'open', lastAt: new Date() };
+    await db.doc('nova/gaps/items/r1').set({ ...base, sample: 'how do I block a student', reason: 'no_match' });
+    await db.doc('nova/gaps/items/r2').set({ ...base, sample: 'qwerty zxcvb plonk', reason: 'no_match' });
+    await db.doc('nova/gaps/items/r3').set({ ...base, sample: 'how do I block a student', reason: 'mismatch' });
+    const res = await signed({ action: 'collect', date: today() });
+    const status = async (id) => (await db.doc(`nova/gaps/items/${id}`).get()).data().status;
+    expect(await status('r1')).toBe('resolved');
+    expect(await status('r2')).toBe('open');
+    expect(await status('r3')).toBe('open');
+    expect(res.body.gaps.map((g) => g.sample).sort()).toEqual(['how do I block a student', 'qwerty zxcvb plonk']);
   });
   it('collect on a day with no questions is all zeros', async () => {
     const res = await signed({ action: 'collect', date: '2026-01-01' });

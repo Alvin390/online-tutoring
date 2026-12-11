@@ -139,6 +139,8 @@ export default createHandler({
       const key = createHash('sha1').update(`${normalize(result.gap.sample).join(' ')}|${result.gap.tab ?? ''}`).digest('hex');
       writes.push(db.doc(`nova/gaps/items/${key}`).set({
         count: FieldValue.increment(1), lastAt: new Date(now), sample: result.gap.sample, tab: result.gap.tab, plan: result.gap.plan, reason: result.gap.reason,
+        // 08: open again whenever it recurs; counted per (UTC) day for the email.
+        status: 'open', byDay: { [today]: FieldValue.increment(1) },
       }, { merge: true }));
     }
     // 08: a chip the teacher picked teaches Nova their wording for that note.

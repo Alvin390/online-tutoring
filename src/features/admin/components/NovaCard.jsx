@@ -13,7 +13,7 @@ const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const nairobi = (value, opts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Nairobi', ...opts }).format(new Date(value));
 const timeOf = (iso) => nairobi(iso, { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s?(am|pm)$/i, (m) => ` ${m.trim().toLowerCase()}`);
 const dayOf = (value) => nairobi(value, { day: 'numeric', month: 'short' });
-const REASONS = { no_match: 'Not in the notes', model_unknown: 'Notes didn’t cover it', none_of_these: '“None of these”', mismatch: 'Didn’t match the screen', forbidden_topic: 'Off-limits topic' };
+const REASONS = { no_match: 'Not in the notes', model_unknown: 'Notes didn’t cover it', none_of_these: '“None of these”', mismatch: 'Didn’t match the screen', forbidden_topic: 'Off-limits topic', ai_error: 'Couldn’t reach the AI' };
 
 export default function NovaCard() {
   const [data, setData] = useState(null);

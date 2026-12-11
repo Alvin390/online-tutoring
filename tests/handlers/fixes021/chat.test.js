@@ -127,6 +127,8 @@ describe('plans, locks and gaps', () => {
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatchObject({ count: 2, tab: 'students', reason: 'no_match', plan: 'silver' });
     expect(gaps[0].sample).not.toMatch(/0712345678/);
+    // 08: open again whenever it recurs, and counted per day for the email.
+    expect(gaps[0]).toMatchObject({ status: 'open', byDay: { [today()]: 2 } });
     // 07: the day's count of unanswered questions, for the console's 7 days.
     expect(await usage()).toMatchObject({ unanswered: 2 });
   });

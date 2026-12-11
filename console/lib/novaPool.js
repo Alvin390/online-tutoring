@@ -278,5 +278,36 @@ export async function readNovaSummary(env, now = Date.now()) {
     Promise.all(dates.slice(0, 1).map((d) => env.CONSOLE_KV.get(`nova:shares:${d}`, 'json'))),
   ]);
   const days = Object.fromEntries(dates.map((d, i) => [d, dayRecs[i] ? { ...dayRecs[i], date: d } : null]));
-  return { ...novaSummary({ days, shares: { [dates[0]]: shareRecs[0] }, now, pool: poolOf(env) }), learned: await readAdopted(env.CONSOLE_KV) };
+  return { ...novaSummary({ days, shares: { [dates[0]]: shareRecs[0] }, now, pool: poolOf(env) }), learned: await readAdopted(env.CONSOLE_KV), forClaude: forClaude(days) };
+}
+
+// The console's own masking, the same as the schools' (api/_lib/nova/redact.js).
+const MASKS = [
+  [/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]'],
+  [/\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{10}\b/g, '[code]'],
+  [/\+?\d(?:[\s-]?\d){5,}/g, '[number]'],
+];
+const mask = (s) => MASKS.reduce((t, [re, to]) => t.replace(re, to), String(s ?? ''));
+
+/**
+ * "Copy for Claude" (08): the past week's unanswered questions across the
+ * schools, for the owner to paste to Claude, who adds the notes. Each night
+ * lists a school's all-time top questions, so a question counts once per
+ * school at its latest count (never summed over nights).
+ */
+export function forClaude(days, { limit = 60 } = {}) {
+  const latest = new Map();
+  const recs = Object.values(days).filter(Boolean).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  for (const rec of recs) {
+    for (const [id, row] of Object.entries(rec.schools ?? {})) {
+      for (const g of row.gaps ?? []) latest.set(`${id}|${g.sample}|${g.reason}`, { ...g, school: row.name });
+    }
+  }
+  const items = [...latest.values()].sort((a, b) => n(b.count) - n(a.count)).slice(0, limit);
+  return [
+    "Nova: questions it couldn't answer, last 7 days (most asked first).",
+    'Please add notes for the ones the app can do, and tell me which need my ruling or are not features yet.',
+    '',
+    ...(items.length ? items.map((g) => `- "${mask(g.sample)}" · ${n(g.count)} time${n(g.count) === 1 ? '' : 's'} · ${g.school} · ${g.tab ?? 'any page'} · ${g.reason ?? 'unanswered'}`) : ['(none)']),
+  ].join('\n');
 }
