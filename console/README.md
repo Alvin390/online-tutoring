@@ -15,6 +15,12 @@ It is a separate Cloudflare Worker (`online-tutoring-console`), deployed by hand
   - **Sign-in tries** are limited to 5 a minute.
 - **The registry:** the list of schools is kept in the console's own KV (`CONSOLE_KV`). Each entry is a name, an https address, and optionally the name of the secret or Service Binding to use. No secrets are stored in it.
 - **The digest** runs at 07:00 Nairobi. It covers schools ending in 7 days or less, locked or expired, over a usage limit, low on SMS, or unreachable.
+- **Nova's pool** (021Fixes / 07): every school's Nova draws on the account's one free Workers AI pool (`NOVA_DAILY_NEURONS`, default 9000 a day).
+  - **At 03:00 Nairobi** the console collects each school's figures for the day before, then splits the new day's pool by package (Bronze 1, Silver 2, Gold 3; locked or Nova off: 0). A school it couldn't reach keeps its own default share.
+  - **At 14:00 Nairobi** what is left of the pool goes to the schools that have used 80% or more of their share.
+  - **The Nova section** of the page shows each school's last 7 days. A red row means 👎 on more than 1 answer in 10, over 30 or more answers.
+  - **The weekly alert:** when the pool runs out before 6 pm on 3 of the last 7 days, the digest address gets one email (at most once a week).
+- **One cron trigger** runs all of this (`0,5 0,4,11 * * *`); the time picks the job (`console/lib/novaPool.js`). The free plan allows 5 cron triggers per account, one per school plus this one. After changing the schedule, run `npx wrangler triggers deploy -c console/wrangler.jsonc`.
   - **The address** is set on the page.
   - **It isn't sent** when nothing needs a look, or when no address is set.
 - **Same-zone fetches:** the schools and the console share the `workers.dev` zone, where one Worker fetching another fails (Cloudflare error 1042). `global_fetch_strictly_public` in `wrangler.jsonc` sends the fetch over the public internet. A Service Binding per school also works: name it in the registry and declare it in `wrangler.jsonc`.

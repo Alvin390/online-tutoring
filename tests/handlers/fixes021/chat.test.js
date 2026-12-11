@@ -76,12 +76,14 @@ describe('the daily share', () => {
     expect(res.body).toMatchObject({ type: 'steps', written: true, cooldown: true, quota: { left: 0, low: true } });
     expect(res.body.quota.resetsAt).toMatch(/T00:00:00.000Z$/);
     expect(AI.runs).toHaveLength(0);
-    expect(await usage()).toMatchObject({ questions: 1, writtenAnswers: 1 });
+    expect(await usage()).toMatchObject({ questions: 1, writtenAnswers: 1, cooldowns: 1 });
   });
   it('an empty Cloudflare pool: written now, and no AI call until midnight UTC', async () => {
     const first = await ask('how do I block a student', { AI: fakeAi(() => new Error('4006: you have used up your daily free allocation of 10,000 neurons')) });
     expect(first.body).toMatchObject({ written: true, quota: { left: 0 } });
     expect((await db.doc('nova/state').get()).data().poolEmptyUntil).toBeTruthy();
+    // 07: when the pool ran dry today, for the console's "ran out before 6 pm".
+    expect(typeof (await usage()).poolEmptyAt).toBe('number');
     (await import('../../../api/nova/chat.js')).resetNovaStateCache();
     const AI = fakeAi();
     await ask('how do I block a student', { AI });
@@ -124,6 +126,8 @@ describe('plans, locks and gaps', () => {
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatchObject({ count: 2, tab: 'students', reason: 'no_match', plan: 'silver' });
     expect(gaps[0].sample).not.toMatch(/0712345678/);
+    // 07: the day's count of unanswered questions, for the console's 7 days.
+    expect(await usage()).toMatchObject({ unanswered: 2 });
   });
   it('a greeting costs nothing and writes no gap', async () => {
     const AI = fakeAi();
@@ -142,6 +146,26 @@ describe('plans, locks and gaps', () => {
     expect(b.body).toMatchObject({ type: 'count', count: { status: 'waiting' } });
     expect(AI.runs).toHaveLength(0);
     expect(await usage()).toMatchObject({ questions: 2, neurons: 0, byIntent: { student: 1, count: 1 } });
+  });
+});
+
+describe('021Fixes / 07: when the AI is unreachable', () => {
+  it('marks the first failure, keeps it on the next, and clears it on a success', async () => {
+    const state = async () => (await db.doc('nova/state').get()).data() ?? {};
+    const fresh = async () => (await import('../../../api/nova/chat.js')).resetNovaStateCache();
+    await ask('how do I block a student', { AI: fakeAi(() => new Error('upstream 502')) });
+    const since = (await state()).aiDownSince;
+    expect(typeof since).toBe('number');
+    await fresh();
+    await ask('how do I block a student', { AI: fakeAi(() => new Error('upstream 502')) });
+    expect((await state()).aiDownSince).toBe(since);
+    await fresh();
+    await ask('how do I block a student', { AI: fakeAi() });
+    expect((await state()).aiDownSince ?? null).toBeNull();
+  });
+  it('an empty pool is not "unreachable"', async () => {
+    await ask('how do I block a student', { AI: fakeAi(() => new Error('4006: you have used up your daily free allocation of 10,000 neurons')) });
+    expect((await db.doc('nova/state').get()).data().aiDownSince ?? null).toBeNull();
   });
 });
 

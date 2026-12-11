@@ -150,6 +150,8 @@ export default defineConfig({
           '**/NovaPanel-*.js', '**/usePlan-*.js', '**/dashboardTabs-*.js', '**/reportDraft-*.js',
           // 021Fixes / 06: the roster search, now shared by the dashboard and Nova's cards.
           '**/studentSearch-*.js',
+          // 021Fixes / 07: the superadmin's Nova tab and its calls.
+          '**/NovaCard-*.js', '**/novaAdmin-*.js',
         ],
         runtimeCaching: [
           {

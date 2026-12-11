@@ -153,6 +153,13 @@ ${newSchoolMarkup}
 
 ${jobsMarkup}
 
+    <div class="card" id="nova-card">
+      <h2>Nova</h2>
+      <p class="muted" id="nova-note">No figures yet: the first come in at 03:00 Nairobi.</p>
+      <div class="scroll"><table aria-label="Nova by school"><thead><tr><th>School</th><th>Questions (yesterday / 7 days)</th><th>AI / written (7 days)</th><th>Neurons yesterday (% of share)</th><th>👍 / 👎 (7 days)</th><th>Didn't match</th><th>Unanswered</th></tr></thead><tbody id="nova-rows"></tbody></table></div>
+      <p class="muted">A red row: 👎 on more than 1 answer in 10, over 30 or more answers. Time to look at a better model.</p>
+    </div>
+
     <div class="card" id="relay-card">
       <h2>Payments relay</h2>
       <p class="muted">Paystack's events, passed on to every school (the last 200). Each school keeps only its own.</p>
@@ -351,8 +358,27 @@ ${jobsMarkup}
     if (!entries.length) { const tr = document.createElement('tr'); cell(tr, 'Nothing relayed yet.').colSpan = 6; body.appendChild(tr); }
   }
 
+  async function loadNova() {
+    const res = await fetch('/api/nova', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const s = await res.json();
+    const body = $('nova-rows'); body.textContent = '';
+    const fmt = (v) => Number(v || 0).toLocaleString('en-US');
+    for (const r of s.rows || []) {
+      const tr = document.createElement('tr');
+      if (r.flag) tr.className = 'bad';
+      cell(tr, r.name); cell(tr, fmt(r.yesterday.questions) + ' / ' + fmt(r.week.questions));
+      cell(tr, fmt(r.week.aiAnswers) + ' / ' + fmt(r.week.writtenAnswers));
+      cell(tr, fmt(r.yesterday.neurons) + (r.yesterday.sharePct == null ? '' : ' (' + r.yesterday.sharePct + '%)'));
+      cell(tr, fmt(r.week.up) + ' / ' + fmt(r.week.down) + ' (' + r.week.downRate + '% 👎)');
+      cell(tr, fmt(r.week.mismatch)); cell(tr, fmt(r.week.unanswered));
+      body.appendChild(tr);
+    }
+    if (s.daysWithFigures) $('nova-note').textContent = 'The pool: ' + fmt(s.pool) + ' neurons a day, shared by package. It ran out before 6 pm on ' + s.earlyDays + ' of the last ' + s.daysWithFigures + ' days.';
+  }
+
 ${schoolsScript}
-  async function refreshAll() { if (await loadRegistry()) { show(true); await Promise.all([loadTable(), loadDigest(), loadRelay(), loadJobs()]); } }
+  async function refreshAll() { if (await loadRegistry()) { show(true); await Promise.all([loadTable(), loadDigest(), loadRelay(), loadJobs(), loadNova()]); } }
 
   $('signin-form').onsubmit = async (e) => {
     e.preventDefault(); $('signin-error').textContent = '';

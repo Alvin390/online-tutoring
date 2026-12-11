@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest';
+import { pageHtml } from '../../../console/page.js';
+import { novaSummary } from '../../../console/lib/novaPool.js';
+
+/**
+ * 021Fixes / 07 — the console's Nova section: per school, yesterday and the
+ * last 7 days; a red row when 👎 is over 10% on 30 or more answers (the
+ * "switch model" signal); the pool and the early run-outs.
+ */
+const NOW = Date.parse('2026-12-12T08:00:00Z');
+const row = (name, over = {}) => ({ name, plan: 'silver', questions: 10, aiAnswers: 8, writtenAnswers: 2, neurons: 100, up: 5, down: 0, mismatch: 0, cooldowns: 0, gaps: [], weight: 2, ...over });
+const days = {
+  '2026-12-11': { date: '2026-12-11', ranOutEarly: true, schools: { a: row('Hill School', { neurons: 2700 }), b: row('Lake School', { aiAnswers: 30, writtenAnswers: 5, up: 20, down: 6, unanswered: 2, gaps: [{ sample: 'x', count: 9 }] }) } },
+  '2026-12-10': { date: '2026-12-10', ranOutEarly: false, schools: { a: row('Hill School') } },
+};
+const shares = { '2026-12-11': { shares: { a: 3000, b: 6000 } } };
+
+describe('novaSummary', () => {
+  it('yesterday and 7 days per school, % of share, the 👎 rate and the red flag', () => {
+    const s = novaSummary({ days, shares, now: NOW, pool: 9000 });
+    expect(s).toMatchObject({ yesterday: '2026-12-11', pool: 9000, earlyDays: 1, daysWithFigures: 2 });
+    const hill = s.rows.find((r) => r.name === 'Hill School');
+    expect(hill).toMatchObject({ yesterday: { questions: 10, neurons: 2700, sharePct: 90 }, week: { questions: 20, neurons: 2800 }, flag: false });
+    const lake = s.rows.find((r) => r.name === 'Lake School');
+    expect(lake).toMatchObject({ week: { answers: 35, up: 20, down: 6, downRate: 23, unanswered: 2 }, flag: true });
+  });
+  it('fewer than 30 answers: no flag, however many 👎', () => {
+    const s = novaSummary({ days: { '2026-12-11': { schools: { a: row('Hill School', { aiAnswers: 5, writtenAnswers: 0, up: 0, down: 5 }) } } }, shares: {}, now: NOW, pool: 9000 });
+    expect(s.rows[0].flag).toBe(false);
+  });
+});
+
+describe('the Nova section on the page', () => {
+  it('shows a row per school, red when flagged', async () => {
+    const html = pageHtml('n');
+    document.documentElement.innerHTML = html.slice(html.indexOf('<head>'), html.lastIndexOf('</html>'));
+    const summary = novaSummary({ days, shares, now: NOW, pool: 9000 });
+    vi.stubGlobal('fetch', vi.fn(async (path) => {
+      const body = path === '/api/registry' ? { schools: [] } : path === '/api/schools' ? { rows: [], checkedAt: 0 } : path === '/api/relay' ? { entries: [] } : path === '/api/nova' ? summary : {};
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    const script = html.slice(html.indexOf('<script'), html.lastIndexOf('</script>')).replace(/^<script[^>]*>/, '');
+    new Function(script)(); // eslint-disable-line no-new-func
+    await new Promise((r) => setTimeout(r, 30));
+    const rows = [...document.querySelectorAll('#nova-rows tr')];
+    expect(rows.map((r) => r.cells[0].textContent)).toEqual(['Hill School', 'Lake School']);
+    expect(rows[1].className).toBe('bad');
+    expect(document.getElementById('nova-note').textContent).toMatch(/9,000 neurons a day.*ran out before 6 pm on 1 of the last 2 days/);
+  });
+});

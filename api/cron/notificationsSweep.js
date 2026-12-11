@@ -6,6 +6,7 @@ import { subrequestsRemaining, subrequestsSpent, SubrequestBudgetExceeded } from
 import { gmailConfigured, getGmailAccessToken, GmailError } from '../_lib/gmail.js';
 import { MAX_EMAIL_ATTEMPTS, sendReportEmail } from '../_lib/reports.js';
 import { sendPreclassReminders } from '../_lib/preclassReminder.js';
+import { sendNovaDownAlert } from '../_lib/nova/downAlert.js';
 import { suspendedState } from '../_lib/runtimeModes.js';
 
 /**
@@ -27,6 +28,8 @@ import { suspendedState } from '../_lib/runtimeModes.js';
  *             after 24 hours. `reportUploads/{id}` only exists until submit.
  *   4. PRE-CLASS  (002Fixes / 09) email the teacher 60 and 15 minutes before
  *             a class while students wait for approval. See preclassReminder.js.
+ *   5. NOVA DOWN  (021Fixes / 07) one email when Nova has not reached its AI
+ *             for an hour. See api/_lib/nova/downAlert.js.
  */
 
 const MAX_SENDS = 5;
@@ -156,6 +159,8 @@ export default async function handler(req, res) {
   // Each step is independent: one failing must not starve the others.
   for (const [name, step] of [
     ['retry', retryEmails], ['keepalive', keepGmailAlive], ['purge', purgeOrphans], ['preclass', sendPreclassReminders],
+    // 021Fixes / 07: one email when Nova has not reached its AI for an hour.
+    ['novaDown', sendNovaDownAlert],
   ]) {
     // 016Fixes / 04: suspended — no class alerts to the teacher. Report
     // emails (to the developer) and the tidy-ups still run.

@@ -51,6 +51,9 @@ const schema = z.object({
 
 let stateCache = null; // { at, data }
 
+/** askModel reasons that mean the AI couldn't be reached (021Fixes / 07). */
+const UNREACHABLE = new Set(['timeout', 'error', 'ai_off']);
+
 /** For tests: forget the cached nova/state. */
 export function resetNovaStateCache() { stateCache = null; }
 
@@ -122,6 +125,12 @@ export default createHandler({
       ...(result.mode === 'ai' ? { aiAnswers: FieldValue.increment(1) } : {}),
       ...(result.mode === 'written' ? { writtenAnswers: FieldValue.increment(1) } : {}),
       ...(result.modelError ? { modelErrors: { [result.modelError]: FieldValue.increment(1) } } : {}),
+      // 07: answered from the notes because the day's share was used up.
+      ...(result.reply?.cooldown ? { cooldowns: FieldValue.increment(1) } : {}),
+      // When the pool ran dry today: the console's "ran out before 6 pm".
+      ...(result.poolEmpty ? { poolEmptyAt: now } : {}),
+      // The day's unanswered questions (the gaps list itself is all-time).
+      ...(result.gap ? { unanswered: FieldValue.increment(1) } : {}),
     };
     const writes = [db.doc(`nova/usage/days/${today}`).set(count, { merge: true })];
     if (result.gap) {
@@ -131,10 +140,20 @@ export default createHandler({
       }, { merge: true }));
     }
     let poolEmptyUntil = millis(state.poolEmptyUntil);
+    // 07: the state changes this question brings, in one write.
+    const stateChange = {};
     if (result.poolEmpty) {
       poolEmptyUntil = nextUtcMidnight(now);
-      writes.push(db.doc('nova/state').set({ poolEmptyUntil: new Date(poolEmptyUntil) }, { merge: true }));
-      stateCache = { at: now, data: { ...state, poolEmptyUntil } };
+      stateChange.poolEmptyUntil = new Date(poolEmptyUntil);
+    }
+    // "Nova unreachable" (the sweep emails after an hour): marked on the first
+    // failure to reach the AI, cleared by the next AI answer. An empty pool
+    // and a broken reply are not "unreachable".
+    if (UNREACHABLE.has(result.modelError) && !state.aiDownSince) Object.assign(stateChange, { aiDownSince: now, aiDownMailed: false });
+    if (result.mode === 'ai' && state.aiDownSince) Object.assign(stateChange, { aiDownSince: null, aiDownMailed: null });
+    if (Object.keys(stateChange).length) {
+      writes.push(db.doc('nova/state').set(stateChange, { merge: true }));
+      stateCache = { at: now, data: { ...state, ...stateChange, poolEmptyUntil } };
     }
     await Promise.all(writes);
 
