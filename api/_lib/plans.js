@@ -120,6 +120,7 @@ export const DEFAULT_CARDS = {
       'Sessions, classes, subjects and calendar',
       'Private student notes',
       'WhatsApp to one parent at a time',
+      'Nova, an assistant that answers your questions about the app',
     ],
   },
   silver: {
