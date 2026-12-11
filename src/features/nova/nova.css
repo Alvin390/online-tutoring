@@ -64,3 +64,9 @@
 .nova-welcome ul { text-align: left; padding-left: 1.2rem; }
 .nova-welcome-title { font-size: 1.2rem; margin: 8px 0; }
 .nova-welcome-small { font-size: 0.8rem; color: var(--bs-secondary-color, #6c757d); text-align: left; }
+.nova-student { margin-top: 8px; }
+.nova-fields { list-style: none; padding: 0; margin: 4px 0 8px; font-size: 0.88rem; }
+.nova-fields li { padding: 2px 0; }
+.nova-fields li.nova-focus { font-weight: 600; }
+.nova-note { margin: 8px 0 0; font-size: 0.85rem; color: var(--bs-secondary-color, #6c757d); }
+.nova-count { margin-top: 8px; }

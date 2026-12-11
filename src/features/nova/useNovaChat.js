@@ -1,5 +1,8 @@
 import { useCallback, useState } from 'react';
 import { askNova } from '@services/api/nova';
+import { getRoster } from './roster/rosterBridge';
+import { rosterRecords } from './roster/rosterView';
+import { redactTurns, restoreTokens } from './roster/redact';
 
 /**
  * Nova's conversation — 021Fixes / 05.
@@ -8,7 +11,15 @@ import { askNova } from '@services/api/nova';
  * between tabs and is gone when the browser tab closes (owner 15). Each
  * question sends the last 6 turns; the server reads them as data only.
  *
- * A message: { id, role: 'teacher'|'nova', text, sent?, reply?, question? }.
+ * Kept per login (021Fixes / 06): another teacher signing in on the same
+ * browser tab starts with an empty chat.
+ *
+ * What leaves the browser is redacted (roster/redact.js): every student name
+ * and phone number in the WHOLE conversation becomes a token, with one map
+ * per request. Nova messages keep that map, so their text reads back in the
+ * teacher's words and their cards can find the students again.
+ *
+ * A message: { id, role: 'teacher'|'nova', text, sent?, reply?, question?, asked?, map? }.
  * `sent` on a teacher message is what was actually asked: a chip shows its
  * title, but the server only ever sees the original question.
  * `question` on a Nova message is the teacher question it answers (for
@@ -19,18 +30,23 @@ export const HISTORY_KEY = 'nova:chat:v1';
 const KEEP = 30;
 const SEND_TURNS = 6;
 
-export function loadHistory() {
+export function loadHistory(uid) {
   try {
-    const list = JSON.parse(sessionStorage.getItem(HISTORY_KEY) ?? '[]');
-    return Array.isArray(list) ? list.slice(-KEEP) : [];
+    const stored = JSON.parse(sessionStorage.getItem(HISTORY_KEY) ?? 'null');
+    if (!stored) return [];
+    if (stored.uid !== uid || !Array.isArray(stored.messages)) {
+      sessionStorage.removeItem(HISTORY_KEY);
+      return [];
+    }
+    return stored.messages.slice(-KEEP);
   } catch {
     return [];
   }
 }
 
-export function saveHistory(list) {
+export function saveHistory(list, uid) {
   try {
-    if (list.length) sessionStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(-KEEP)));
+    if (list.length) sessionStorage.setItem(HISTORY_KEY, JSON.stringify({ uid, messages: list.slice(-KEEP) }));
     else sessionStorage.removeItem(HISTORY_KEY);
   } catch { /* storage blocked: the chat still works for this visit */ }
 }
@@ -50,12 +66,12 @@ const newId = () => `${Date.now().toString(36)}-${(seq += 1)}`;
 export function turnsFor(history) {
   return history
     .filter((m) => m.role === 'teacher' || (m.role === 'nova' && m.reply?.text))
-    .map((m) => ({ role: m.role, text: m.role === 'nova' ? m.reply.text : (m.sent ?? m.text) }))
+    .map((m) => ({ role: m.role, text: m.role === 'nova' ? restoreTokens(m.reply.text, m.map) : (m.sent ?? m.text) }))
     .slice(-SEND_TURNS);
 }
 
-export function useNovaChat({ tab }) {
-  const [messages, setMessages] = useState(loadHistory);
+export function useNovaChat({ tab, uid }) {
+  const [messages, setMessages] = useState(() => loadHistory(uid));
   const [sending, setSending] = useState(false);
   // { kind: 'busy'|'off'|'network'|'error', text } after a failed question;
   // `text` is what "Try again" re-sends (none for a chip).
@@ -65,10 +81,10 @@ export function useNovaChat({ tab }) {
   const update = useCallback((fn) => {
     setMessages((prev) => {
       const next = fn(prev);
-      saveHistory(next);
+      saveHistory(next, uid);
       return next;
     });
-  }, []);
+  }, [uid]);
 
   /**
    * Ask a question. `shown`: what the teacher's bubble says (a chip title);
@@ -80,8 +96,9 @@ export function useNovaChat({ tab }) {
     if (!text || sending) return false;
     setFailed(null);
     const teacher = { id: newId(), role: 'teacher', text: shown, sent: text };
-    const before = loadHistory();
-    const turns = [...turnsFor(before), { role: 'teacher', text: text.slice(0, 600) }].slice(-SEND_TURNS - 1);
+    const before = loadHistory(uid);
+    const plain = [...turnsFor(before), { role: 'teacher', text: text.slice(0, 600) }].slice(-SEND_TURNS - 1);
+    const { turns, map } = redactTurns(plain, rosterRecords(getRoster())?.all ?? []);
     update((prev) => [...prev, teacher]);
     setSending(true);
     try {
@@ -92,7 +109,7 @@ export function useNovaChat({ tab }) {
         ...(none ? { none: true } : {}),
       });
       if (reply?.quota) setQuota(reply.quota);
-      update((prev) => [...prev, { id: newId(), role: 'nova', reply, question: text }]);
+      update((prev) => [...prev, { id: newId(), role: 'nova', reply, question: text, asked: turns.at(-1).text, map }]);
       return true;
     } catch (err) {
       // Take the bubble back and keep the words for "Try again".
@@ -102,7 +119,7 @@ export function useNovaChat({ tab }) {
     } finally {
       setSending(false);
     }
-  }, [sending, tab, update]);
+  }, [sending, tab, uid, update]);
 
   const clear = useCallback(() => {
     update(() => []);

@@ -65,7 +65,7 @@ export default function NovaLauncher() {
       )}
       {open && (
         <Suspense fallback={null}>
-          <NovaPanel tab={tab} plan={plan} flags={flags} locked={billing?.isLocked === true || billing?.isExpired === true} onClose={close} />
+          <NovaPanel tab={tab} uid={auth.user.uid} plan={plan} flags={flags} locked={billing?.isLocked === true || billing?.isExpired === true} onClose={close} />
         </Suspense>
       )}
     </>

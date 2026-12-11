@@ -17,6 +17,7 @@ import { smallTalkKind, smallTalkLang, smallTalkReply, withoutGreeting } from '.
 import { redact } from './redact.js';
 import { buildPrompt, MODEL_SCHEMA, HISTORY_TURNS } from './prompt.js';
 import { writtenAnswer, noteRef, planLine } from './writtenAnswer.js';
+import { studentQuestion, countQuestion, stripTokens, STUDENT_TEXT, COUNT_TEXT } from './studentIntent.js';
 
 const SAMPLE_CHARS = 300;
 const REPLY_CHARS = 900;
@@ -80,22 +81,50 @@ export async function answerQuestion(input, ctx) {
     return { ...out, intent: 'off_topic', gap: gapOf('forbidden_topic'), reply: fixed('off_topic', TEXT.forbidden[uiLang]) };
   }
 
+  // "Hi Nova, how do I...": the greeting and Nova's name are not the topic.
+  const asked = withoutGreeting(question) || question;
+  const previous = teacherTurns.at(-2)?.text;
+
+  // 2b. About the students themselves (021Fixes / 06): the browser draws the
+  //     card from its own roster, so code only says what is asked. No AI,
+  //     so it works in a cool-down. Never on a locked school.
+  let owingNote = null;
+  if (!ctx.locked && input.pick === undefined) {
+    // The raw text: withoutGreeting() normalises the [S1] brackets away.
+    const about = studentQuestion(question, previous ?? null);
+    if (about) {
+      return { ...out, intent: 'student', reply: fixed('student', STUDENT_TEXT[uiLang](about.tokens), { students: about.tokens, focus: about.focus }) };
+    }
+    const status = countQuestion(question);
+    // Who owes is a fees screen: on a plan or school without it, the usual
+    // locked or switched-off answer is the right one.
+    const owingOk = status !== 'owing' || (index.notes['fee-balances']
+      && featureAvailability(noteById('fee-balances', index), { plan: ctx.plan, flags: ctx.flags }) === 'available');
+    if (status && owingOk) {
+      return { ...out, intent: 'count', reply: fixed('count', COUNT_TEXT[uiLang], { count: { status } }) };
+    }
+    // Otherwise the fee balances note answers it ("comes with Silver",
+    // "switched off"): bare "who has not paid?" scores under the bar.
+    if (status === 'owing' && index.notes['fee-balances']) owingNote = 'fee-balances';
+  }
+
   // 3. Which notes: a chosen chip, else retrieval on this turn, else with the
   //    previous TEACHER turn (Nova's own text would pin the old topic).
   const learned = ctx.learned ?? [];
-  // "Hi Nova, how do I...": the greeting and Nova's name are not the topic.
-  const topic = withoutGreeting(question) || question;
+  // Tokens ([S1]) are not words: left in, they would lower every score.
+  const topic = stripTokens(asked).trim() || asked;
   let ids = [];
   const pick = input.pick?.noteId;
   if (typeof pick === 'string' && noteById(pick, index) && (!ctx.locked || index.notes[pick].billing === true)) {
     ids = [pick];
     out.picked = pick;
+  } else if (owingNote) {
+    ids = [owingNote];
   } else {
     const opts = { index, learned, billingOnly: ctx.locked };
-    const previous = teacherTurns.at(-2)?.text;
     // A short turn that points back ("and how do I undo it?") is read with
     // the question before it; otherwise this turn alone, then both together.
-    const prevTopic = previous ? withoutGreeting(previous) || previous : null;
+    const prevTopic = previous ? stripTokens(withoutGreeting(previous) || previous).trim() || null : null;
     const both = prevTopic ? `${prevTopic} ${topic}` : null;
     // A pointing-back turn stays on the previous topic ("for many at once"
     // after a blocking question is about blocking), unless it names a new

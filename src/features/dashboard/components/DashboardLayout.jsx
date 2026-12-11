@@ -20,6 +20,7 @@ import { otherRecords, markedToast } from '../staff/markStaffText';
 import { usePlan } from '@features/billing/hooks/usePlan';
 import { asksPaymentOnApprove } from '../bulk/approveChoice';
 import UsageNotice from '@features/billing/usage/UsageNotice';
+import { registerStudentOpener } from '@features/nova/roster/rosterBridge';
 
 // Lazy too (001Fixes / 05): the student drawer opens on a click, so it need not
 // be in the dashboard's first download. Fetched when the browser is idle after
@@ -169,6 +170,8 @@ export default function DashboardLayout() {
   const [approving, setApproving] = useState(null);
   // Mounted from the first open onwards, so its closing animation still plays.
   const [drawerMounted, setDrawerMounted] = useState(false);
+  // 021Fixes / 06: Nova's student card opens the same drawer (notes on only).
+  useEffect(() => (notesEnabled ? registerStudentOpener(setDrawerStudent) : undefined), [notesEnabled]);
   useEffect(() => { if (drawerStudent) setDrawerMounted(true); }, [drawerStudent]);
 
   // Idle prefetch: the drawer (001Fixes / 05) and the other tabs (007Fixes / 03).

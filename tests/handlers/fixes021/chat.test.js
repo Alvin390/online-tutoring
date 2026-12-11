@@ -133,6 +133,16 @@ describe('plans, locks and gaps', () => {
     expect(await usage()).toMatchObject({ questions: 1, neurons: 0, byIntent: { greeting: 1 } });
     expect((await db.collection('nova/gaps/items').get()).size).toBe(0);
   });
+  it('021Fixes / 06: a student or count question needs no AI, and only tokens arrive', async () => {
+    const AI = fakeAi();
+    const a = await ask('is [S1] blocked?', { AI });
+    expect(a.status).toBe(200);
+    expect(a.body).toMatchObject({ type: 'student', students: ['S1'], focus: 'status', intent: 'student' });
+    const b = await ask('how many students are waiting for approval?', { AI });
+    expect(b.body).toMatchObject({ type: 'count', count: { status: 'waiting' } });
+    expect(AI.runs).toHaveLength(0);
+    expect(await usage()).toMatchObject({ questions: 2, neurons: 0, byIntent: { student: 1, count: 1 } });
+  });
 });
 
 describe('who may ask', () => {

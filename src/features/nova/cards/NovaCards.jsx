@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { restoreTokens } from '../roster/redact';
+import { StudentReply, CountReply } from './StudentCards';
 
 /**
  * One card per NovaReply type — 021Fixes / 05. Everything comes from
@@ -46,7 +48,7 @@ function Feedback({ onFeedback }) {
   );
 }
 
-export function NovaReplyCard({ reply, starters = [], onAsk, onPick, onNone, onHelp, onFeedback }) {
+export function NovaReplyCard({ reply, map = null, ctx = null, starters = [], onAsk, onPick, onNone, onHelp, onFeedback }) {
   const notes = Array.isArray(reply?.notes) ? reply.notes : [];
   const steps = Array.isArray(reply?.steps) ? reply.steps : [];
   const resting = reply?.cooldown && reply?.quota?.resetsAt ? nairobiTime(reply.quota.resetsAt) : null;
@@ -56,7 +58,10 @@ export function NovaReplyCard({ reply, starters = [], onAsk, onPick, onNone, onH
   return (
     <div className={`nova-card nova-card-${reply?.type ?? 'answer'}`}>
       {resting && <p className="nova-resting">Nova is resting until {resting}. Here&apos;s what I have written down.</p>}
-      <Text>{reply?.text ?? ''}</Text>
+      {/* Tokens ([S1]) read back as the words the teacher typed. */}
+      <Text>{restoreTokens(reply?.text ?? '', map)}</Text>
+      {reply?.type === 'student' && <StudentReply reply={reply} map={map} ctx={ctx} />}
+      {reply?.type === 'count' && <CountReply reply={reply} />}
       {steps.length > 0 && (
         <ol className="nova-steps">
           {steps.map((s, i) => <li key={i}>{s}</li>)}

@@ -22,8 +22,8 @@ const HelpFeedbackModal = lazy(() => import('@features/reports/components/HelpFe
  * (NovaLauncher). A phone-sized card on desktop that leaves the page usable;
  * a full-height sheet on phones. Listeners exist only while it is open.
  */
-export default function NovaPanel({ tab, plan, flags, locked, onClose }) {
-  const { messages, sending, failed, quota, ask, clear } = useNovaChat({ tab });
+export default function NovaPanel({ tab, uid, plan, flags, locked, onClose }) {
+  const { messages, sending, failed, quota, ask, clear } = useNovaChat({ tab, uid });
   const [draft, setDraft] = useState('');
   const [showWelcome, setShowWelcome] = useState(() => !welcomed());
   const [help, setHelp] = useState(null);
@@ -64,7 +64,8 @@ export default function NovaPanel({ tab, plan, flags, locked, onClose }) {
       noteIds: (m.reply.notes ?? []).map((n) => n.id).slice(0, 3),
       tab,
       intent: m.reply.intent ?? 'unknown',
-      ...(kind === 'mismatch' ? { question: m.question } : {}),
+      // The question as it was sent: names and numbers already tokens.
+      ...(kind === 'mismatch' ? { question: m.asked ?? m.question } : {}),
     }).catch(() => {});
   };
 
@@ -108,6 +109,8 @@ export default function NovaPanel({ tab, plan, flags, locked, onClose }) {
               <div key={m.id} className="nova-bubble nova-bubble-nova">
                 <NovaReplyCard
                   reply={m.reply}
+                  map={m.map}
+                  ctx={{ plan, flags }}
                   starters={m.reply?.starters === 'billing' ? suggestionsFor('billing') : starters}
                   onAsk={(q) => send(q)}
                   onPick={(noteId, title) => ask({ question: m.question, shown: title, pick: noteId })}
