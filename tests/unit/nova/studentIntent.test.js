@@ -40,6 +40,7 @@ describe('a question about a student', () => {
     ['has [S1] paid', 'fees'],
     ['why is [S1] still blocked when she paid', 'fees'],
     ["what is [S1]'s phone number", 'phone'],
+    ['call [S1]', 'phone'],
     ['[S1] admission number', 'admission'],
     ['[S1]', null],
     ['je [S1] amezuiwa?', 'status'],
@@ -57,7 +58,8 @@ describe('a question about a student', () => {
   });
   it('a how-to that names a student is still a how-to, with the token kept out of retrieval', async () => {
     const { ctx, calls } = setup();
-    for (const q of ['how do I unblock [S1]?', 'can I move [S1] to the evening class', 'where do I see [S1] payments']) {
+    for (const q of ['how do I unblock [S1]?', 'can I move [S1] to the evening class', 'where do I see [S1] payments',
+      'unblock [S1]', 'block [S1] please', 'send [S1] an SMS', 'approve [S1]', 'Hi Nova, remind [S1] to pay', 'mzuie [S1]', 'tuma ujumbe kwa [S1]']) {
       const r = await ask(q, ctx);
       expect(r.reply.type).not.toBe('student');
     }
@@ -93,6 +95,9 @@ describe('a count', () => {
     ['how many were rejected', 'rejected'],
     ['wanafunzi wangapi wamezuiwa', 'blocked'],
     ['nani hajalipa', 'owing'],
+    ['show me blocked students', 'blocked'],
+    ['list the students who owe', 'owing'],
+    ['which ones are waiting', 'waiting'],
   ])('"%s" → a %s count, with no AI', async (q, status) => {
     const { ctx, calls } = setup();
     const r = await ask(q, ctx);
@@ -108,6 +113,10 @@ describe('a count', () => {
     'where do I see who has not paid?',
     'who can see my notes',
     'how do I block a student',
+    'show me how to block a student',
+    'which button blocks a student',
+    'which option blocks students for unpaid fees',
+    'show me where the approvals are',
   ])('"%s" is not a count', (q) => {
     expect(countQuestion(q)).toBeNull();
     expect(studentQuestion(q)).toBeNull();

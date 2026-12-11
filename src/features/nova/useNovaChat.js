@@ -59,6 +59,20 @@ export function failureKind(err) {
   return 'error';
 }
 
+/**
+ * The roster to redact with. Off the dashboard (Billing) there is none, so
+ * the last one seen on this page load is used, and every name already met
+ * in the chat (the stored maps, which survive a reload) is added: the
+ * conversation never goes out in clear because the dashboard closed.
+ */
+let lastRecords = [];
+function redactionSources(history) {
+  const now = rosterRecords(getRoster())?.all;
+  if (now) lastRecords = now;
+  const extras = history.flatMap((m) => (m.map ? Object.values(m.map) : []));
+  return { records: lastRecords, extras };
+}
+
 let seq = 0;
 const newId = () => `${Date.now().toString(36)}-${(seq += 1)}`;
 
@@ -98,7 +112,8 @@ export function useNovaChat({ tab, uid }) {
     const teacher = { id: newId(), role: 'teacher', text: shown, sent: text };
     const before = loadHistory(uid);
     const plain = [...turnsFor(before), { role: 'teacher', text: text.slice(0, 600) }].slice(-SEND_TURNS - 1);
-    const { turns, map } = redactTurns(plain, rosterRecords(getRoster())?.all ?? []);
+    const sources = redactionSources(before);
+    const { turns, map } = redactTurns(plain, sources.records, sources.extras);
     update((prev) => [...prev, teacher]);
     setSending(true);
     try {

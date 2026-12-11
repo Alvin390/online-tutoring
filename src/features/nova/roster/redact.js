@@ -72,8 +72,14 @@ function redactPhones(text, records, tokens) {
   });
 }
 
-function redactNames(text, index, tokens) {
-  const words = [...text.matchAll(WORD)].map((m) => ({ text: m[0], start: m.index, end: m.index + m[0].length }));
+// "Achieng's" is Achieng: the ending stays outside the token ("[S1]'s").
+const POSSESSIVE = /['’]s?$/i;
+
+function redactNames(text, lookup, tokens) {
+  const words = [...text.matchAll(WORD)].map((m) => {
+    const core = m[0].replace(POSSESSIVE, '');
+    return { text: core, start: m.index, end: m.index + m[0].length, coreEnd: m.index + core.length };
+  });
   const out = [];
   let at = 0;
   for (let i = 0; i < words.length;) {
@@ -83,7 +89,7 @@ function redactNames(text, index, tokens) {
       // A phrase is words with only spaces between them.
       if (span.some((w, j) => j > 0 && text.slice(span[j - 1].end, w.start).trim() !== '')) continue;
       const phrase = normalize(span.map((w) => w.text).join(' '));
-      const keys = index.get(phrase);
+      const keys = lookup(phrase);
       if (!keys) continue;
       if (len === 1) {
         const w = span[0].text;
@@ -95,7 +101,7 @@ function redactNames(text, index, tokens) {
     if (!hit) { i += 1; continue; }
     const { span, keys } = hit;
     const start = span[0].start;
-    const end = span.at(-1).end;
+    const end = span.at(-1).coreEnd;
     out.push(text.slice(at, start), tokens.token(`k:${keys.join('|')}`, text.slice(start, end), keys));
     at = end;
     i += span.length;
@@ -107,14 +113,23 @@ function redactNames(text, index, tokens) {
 /**
  * @param turns [{ role, text }] the conversation as the teacher sees it
  * @param records rosterRecords(roster).all, or [] off the dashboard
+ * @param extras [{ typed, keys }] names already met in this chat (the stored
+ *   maps), so a follow-up asked away from the dashboard still goes out
+ *   without them
  * @returns {{ turns, map }} map: { S1: { typed, keys: [recordKey] } }
  */
-export function redactTurns(turns, records) {
+export function redactTurns(turns, records, extras = []) {
   const tokens = makeTokens();
   const index = nameIndex(records ?? []);
+  const known = new Map();
+  for (const e of extras) {
+    const phrase = normalize(String(e?.typed ?? '').replace(POSSESSIVE, ''));
+    if (/[a-z]/.test(phrase) && !known.has(phrase)) known.set(phrase, new Set(e.keys ?? []));
+  }
+  const lookup = (phrase) => index.get(phrase) ?? known.get(phrase);
   const list = records ?? [];
   return {
-    turns: turns.map((t) => ({ ...t, text: redactNames(redactPhones(String(t.text ?? ''), list, tokens), index, tokens) })),
+    turns: turns.map((t) => ({ ...t, text: redactNames(redactPhones(String(t.text ?? ''), list, tokens), lookup, tokens) })),
     map: tokens.map,
   };
 }

@@ -71,17 +71,37 @@ describe('redaction', () => {
     expect(turns.map((t) => t.text)).toEqual(['is [S1] blocked', "Here's what your dashboard shows for [S1].", 'and [S2]?']);
     expect(Object.keys(map)).toEqual(['S1', 'S2']);
   });
+  it('a possessive keeps its ending outside the token', () => {
+    expect(one("what's Achieng's balance?").turns[0].text).toBe("what's [S1]'s balance?");
+    expect(one('is Brian Otieno’s fee paid').turns[0].text).toBe('is [S1]’s fee paid');
+    expect(one("the Kamaus' balance").turns[0].text).toBe("the Kamaus' balance");
+  });
+  it('with no roster, names already met in the chat are still caught', () => {
+    const extras = [{ typed: 'Brian Otieno', keys: ['morning/254711000001'] }, { typed: 'achieng', keys: ['morning/254711000003'] }, { typed: 'Grace', keys: ['morning/254711000002'] }];
+    const { turns, map } = redactTurns([{ role: 'teacher', text: "is Brian Otieno's balance paid, and achieng? what is the grace period" }], [], extras);
+    // The stop-name rule still holds for names met before.
+    expect(turns[0].text).toBe("is [S1]'s balance paid, and [S2]? what is the grace period");
+    expect(map.S1.keys).toEqual(['morning/254711000001']);
+  });
   it('restores tokens to the words the teacher typed', () => {
     const { map } = one('is brian blocked');
     expect(restoreTokens("Here's what your dashboard shows for [S1].", map)).toBe("Here's what your dashboard shows for brian.");
     expect(restoreTokens('[S9] stays', map)).toBe('[S9] stays');
   });
-  it('2,000 students: building and redacting take under 50 ms', () => {
-    const big = { ...roster(), studentsBySession: { morning: Array.from({ length: 2000 }, (_, i) => st(`2547${String(i).padStart(8, '0')}`, `Student${i} Surname${i % 97}`)), evening: [] } };
-    const t0 = performance.now();
+  it('2,000 students: the name index and a redaction take under 30 ms', () => {
+    // The search records are the dashboard's own, already built and cached
+    // per snapshot; what Nova adds is its name index and the redaction.
+    const word = (n) => { let w = ''; do { w = String.fromCharCode(97 + (n % 26)) + w; n = Math.floor(n / 26); } while (n); return w; };
+    const big = { ...roster(), studentsBySession: { morning: Array.from({ length: 2000 }, (_, i) => st(`2547${String(i).padStart(8, '0')}`, `Kid${word(i)} Surname${word(i % 97)}`)), evening: [] } };
     const all = rosterRecords(big).all;
-    redactTurns([{ role: 'teacher', text: 'is Student1999 Surname59 blocked and has Student5 paid' }], all);
-    expect(performance.now() - t0).toBeLessThan(50);
+    const t0 = performance.now();
+    const { turns } = redactTurns([{ role: 'teacher', text: `is Kid${word(1999)} Surname${word(1999 % 97)} blocked and has Kid${word(5)} paid` }], all);
+    const first = performance.now() - t0;
+    const t1 = performance.now();
+    redactTurns([{ role: 'teacher', text: `and Kid${word(7)}?` }], all);
+    expect(turns[0].text).toBe('is [S1] blocked and has [S2] paid');
+    expect(first).toBeLessThan(30);
+    expect(performance.now() - t1).toBeLessThan(5);
   });
 });
 

@@ -31,6 +31,9 @@ const plain = (text) => String(text ?? '').toLowerCase().replace(/[’‘`]/g, "
 // A how-to, however it names a student. "How many" is a count, not a how-to.
 const HOW = /^\s*(?:je,?\s+)?(?:how(?!\s+many)|where|can i|could i|should i|do i|what do i|what should i|namna gani|vipi|jinsi|nawezaje|ninawezaje|naweza|nifanye|wapi)\b/;
 const LEAD = /^\s*(?:and|also|then|na|pia)\s+/;
+// Doing something to a student ("unblock [S1]", "send [S1] an SMS") wants
+// the steps, not the record. Not "call": that one wants the number.
+const ACTION = /^\s*(?:je,?\s+)?(?:please\s+)?(?:block|unblock|approve|reject|decline|delete|remove|move|transfer|send|message|text|sms|remind|mark|add|register|edit|change|rename|zuia|mzuie|ondoa|mwondoe|idhinisha|kataa|futa|hamisha|tuma|mtumie|kumbusha|mkumbushe)\b/;
 
 /** The field a student question is about, or null for the whole card. */
 export function focusOf(text) {
@@ -52,7 +55,7 @@ const HER = /\b(her|his|him|she|he|yeye|wake|yake)\b/;
 export function studentQuestion(text, previous = null) {
   const t = plain(text);
   const tokens = tokensIn(t).map((s) => s.toUpperCase());
-  if (tokens.length) return HOW.test(t) ? null : { tokens, focus: focusOf(t) };
+  if (tokens.length) return HOW.test(t) || ACTION.test(t) ? null : { tokens, focus: focusOf(t) };
   if (!previous || HOW.test(t.replace(LEAD, ''))) return null;
   const before = studentQuestion(previous);
   const leans = LEAD.test(t) || /^\s*what about\b/.test(t) || HER.test(t);
@@ -61,7 +64,9 @@ export function studentQuestion(text, previous = null) {
 }
 
 const COUNT = /\b(how many|number of|total number|count)\b|ngapi\b|\bidadi\b/;
-const LIST = /^\s*(?:je,?\s+)?(who|which|list|show me|nani|wepi)\b/;
+// A list of PEOPLE: "who…", or "which/list/show me" + students. "Show me
+// how to block a student" and "which button blocks…" are how-tos.
+const LIST = /^\s*(?:je,?\s+)?(?:(?:who|nani|wepi)\b|(?:which|list|show me)\s+(?:(?:the|all|my)\s+)?(?:(?:blocked|unpaid|owing|waiting|pending|rejected|duplicate|scheduled|new)\s+)?(?:students?|learners?|pupils?|ones|kids|children|wanafunzi)\b)/;
 // "How many students can I have" is about the plan, not the roster.
 const NOT_COUNT = /\b(can|could|allow|allowed|allows|limit|limits|maximum|max|plan|include|includes|send|sms)\b|\bnaweza\b|\bkuruhusiwa\b/;
 const STATUSES = [

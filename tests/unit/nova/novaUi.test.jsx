@@ -281,6 +281,13 @@ describe('no name or number leaves the browser (the phase 06 gate)', () => {
     await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }); });
     await waitFor(() => expect(askNova).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getAllByRole('button', { name: "Doesn't match my screen" }).at(-1));
+    // Billing: the dashboard (and its roster) is gone, the chat is not.
+    registerRoster(() => null);
+    fireEvent.change(box, { target: { value: "and what's Brian Otieno's balance?" } });
+    await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }); });
+    await waitFor(() => expect(askNova).toHaveBeenCalledTimes(3));
+    fireEvent.click(screen.getAllByRole('button', { name: "Doesn't match my screen" }).at(-1));
+    expect(sendNovaFeedback).toHaveBeenCalledTimes(2);
     for (const [payload] of [...askNova.mock.calls, ...sendNovaFeedback.mock.calls]) expect(leaks(payload)).toEqual([]);
     expect(askNova.mock.calls[1][0].messages.map((m) => m.text)).toEqual([
       '[S2] said [S1] is [S3], is he blocked?',
