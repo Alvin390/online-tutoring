@@ -31,7 +31,11 @@
     "outstanding fees",
     "money collected",
     "defaulters",
-    "partial payers"
+    "partial payers",
+    "not paid",
+    "have not paid",
+    "owing fees",
+    "hawajalipa ada"
   ],
   "keywords": [
     "balance",

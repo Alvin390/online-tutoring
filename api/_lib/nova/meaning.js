@@ -16,6 +16,9 @@ export const NOVA_EMBED_MODEL = '@cf/baai/bge-m3';
 // Rechecked on 33 notes (phase 03): 25/34 right chips, 0/11 off-topic.
 export const MEANING_FLOOR = 0.48;
 export const MEANING_TIMEOUT_MS = 3_000;
+// The first call after a deploy embeds every note too (2.1 s measured with
+// 34 notes): it gets longer, or the cache would never fill.
+export const MEANING_COLD_TIMEOUT_MS = 8_000;
 // bge-m3 reports no usage; a measured upper bound per call (phase 00).
 const NEURONS_PER_CALL = 0.02;
 
@@ -24,7 +27,7 @@ let cache = null; // { key, vectors }
 export function resetMeaningCache() { cache = null; }
 
 /** @returns {Promise<{ notes: { id: string, score: number }[], neurons: number }>} */
-export async function meaningCandidates(ai, question, index = INDEX, { model = NOVA_EMBED_MODEL, floor = MEANING_FLOOR, billingOnly = false, timeoutMs = MEANING_TIMEOUT_MS, limit = 3 } = {}) {
+export async function meaningCandidates(ai, question, index = INDEX, { model = NOVA_EMBED_MODEL, floor = MEANING_FLOOR, billingOnly = false, timeoutMs = MEANING_TIMEOUT_MS, coldTimeoutMs = MEANING_COLD_TIMEOUT_MS, limit = 3 } = {}) {
   const none = { notes: [], neurons: 0 };
   if (typeof ai?.run !== 'function' || !index?.embed?.texts?.length || !String(question ?? '').trim()) return none;
   const key = `${index.embed.hash}|${model}`;
@@ -35,7 +38,7 @@ export async function meaningCandidates(ai, question, index = INDEX, { model = N
   try {
     result = await Promise.race([
       ai.run(model, { text }),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), timeoutMs); }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), haveNotes ? timeoutMs : Math.max(timeoutMs, coldTimeoutMs)); }),
     ]);
   } catch {
     return none;

@@ -12,7 +12,7 @@ describe('the prebuilt index the Worker loads', () => {
   it('keeps each alias of two or more words as a phrase, in index words', () => {
     const notes = [{ id: 'x', title: 'X', summary: 's', aliases: ['block those who have not paid', 'columns'], keywords: [], faqs: [], uiLabels: [] }];
     const words = { synonyms: { pay: ['paid'] }, swahili: {}, stop: ['those', 'who', 'have', 'not'] };
-    expect(buildIndex(notes, words).phrases).toEqual([[0, ['block', 'pay']]]);
+    expect(buildIndex(notes, words).phrases).toEqual([[0, ['block', 'unpaid']]]);
   });
   // 021Fixes / 04: the meaning fallback embeds exactly the text phase 00
   // measured (title. summary. aliases. faq questions), built here, never in

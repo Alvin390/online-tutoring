@@ -63,6 +63,8 @@ describe('retrieveNotes', () => {
     ['a parent sent the mpesa confirmation how do i approve it', 'receipts'],
     ['the mpesa message was refused it says already used', 'mpesa-one-use'],
     ['how do I approve SL12ABC3DE for a student', 'receipts'],
+    ['where do I see who has not paid', 'fee-balances'],
+    ['nitaona wapi wanafunzi ambao hawajalipa ada?', 'fee-balances'],
     ['two siblings paid with the same mpesa message', 'mpesa-one-use'],
     ['parent paid cash how do i record it', 'record-payment'],
     ['i recorded the wrong amount', 'record-payment'],
@@ -90,9 +92,9 @@ describe('retrieveNotes', () => {
       { id: 'a', title: 'Alpha block', summary: 'block pay', aliases, keywords: [], faqs: [], uiLabels: [] },
       { id: 'b', title: 'Beta block pay', summary: 'block pay later', aliases: [], keywords: [], faqs: [], uiLabels: [] },
     ];
-    const q = 'block those who have not paid';
+    const q = 'block those who paid';
     expect(top(q, { index: buildIndex(notes([]), words), min: 0 })).toBe('b');
-    const index = buildIndex(notes(['block those who have not paid', 'not paid block']), words);
+    const index = buildIndex(notes(['block those who paid', 'paid block']), words);
     const a = retrieveNotes(q, { index, min: 0 }).find((r) => r.id === 'a').score;
     const plain = retrieveNotes(q, { index: buildIndex(notes(['block', 'pay']), words), min: 0 }).find((r) => r.id === 'a').score;
     expect(top(q, { index, min: 0 })).toBe('a');

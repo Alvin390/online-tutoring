@@ -107,7 +107,7 @@ const SWAHILI = new Set([
 const clean = (text) => rawTokens(text).join(' ');
 
 /** Leading greeting words and phrases removed: "hi nova what can you do" → "what can you do". */
-function withoutGreeting(text) {
+export function withoutGreeting(text) {
   let t = clean(text);
   for (const re of GREET_PHRASES) t = t.replace(re, ' ');
   const tokens = t.split(' ').filter(Boolean);

@@ -23,7 +23,24 @@ export function rawTokens(text) {
     .replace(/([a-z])['\u2019]t\b/g, '$1t')
     .replace(/[^a-z0-9]+/g, ' ')
     .split(' ')
-    .filter(Boolean);
+    .filter(Boolean)
+    .reduce(unpaid, []);
+}
+
+// "not", "hasn't" are stop words, so "who has not paid" lost its meaning and
+// read as "pay" (021Fixes / 04, live run). A negated pay is "unpaid".
+const NEGATION = new Set(['not', 'never', 'hasnt', 'havent', 'hadnt', 'didnt', 'dont', 'doesnt', 'yet', 'no']);
+const PAY = new Set(['paid', 'pay', 'paying', 'payed']);
+
+/** Folds "not (yet) paid" into "unpaid" as the tokens are collected. */
+function unpaid(out, word) {
+  if (PAY.has(word)) {
+    let i = out.length - 1;
+    while (out[i] === 'yet') i--;
+    if (i >= 0 && NEGATION.has(out[i]) && out[i] !== 'yet') { out.length = i; out.push('unpaid'); return out; }
+  }
+  out.push(word);
+  return out;
 }
 
 /** A light English stem: plurals only. "students" → "student", "class" stays. */

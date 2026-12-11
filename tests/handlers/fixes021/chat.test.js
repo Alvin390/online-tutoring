@@ -145,6 +145,15 @@ describe('who may ask', () => {
     expect(busy.status).toBe(429);
     expect(busy.body.error.code ?? busy.body.code).toBe('nova_busy');
   });
+  it('takes Nova\u2019s own long reply back as history', async () => {
+    const res = await call('/api/nova/chat', { token, env: { AI: fakeAi() }, body: { messages: [{ role: 'teacher', text: 'how do I block a student' }, { role: 'nova', text: 'x'.repeat(900) }, { role: 'teacher', text: 'and how do I undo it?' }] } });
+    expect(res.status).toBe(200);
+  });
+  it('an SMS question stays within the subrequest budget (setup checks read once)', async () => {
+    const res = await ask('how do I send an sms to all parents', { AI: fakeAi(() => ({ intent: 'how_to', noteIds: ['sms-send'], reply: 'Open Messages.', clarify: null })) });
+    expect(res.status).toBe(200);
+    expect(subreq(res)).toBeLessThanOrEqual(6);
+  });
   it('refuses a conversation that does not end with the teacher', async () => {
     const res = await call('/api/nova/chat', { token, body: { messages: [{ role: 'teacher', text: 'hi' }, { role: 'nova', text: 'Hello' }] } });
     expect(res.status).toBe(400);

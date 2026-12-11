@@ -35,9 +35,14 @@ describe('meaningCandidates', () => {
     const r = await meaningCandidates(fakeAi(), 'Q', index, { billingOnly: true });
     expect(r.notes.map((n) => n.id)).toEqual(['d']);
   });
+  it('gives the first call (every note) a longer timeout than a question alone', async () => {
+    const slow = { run: (m, input) => new Promise((ok) => setTimeout(() => ok({ data: input.text.map((t) => VEC[t] ?? VEC.Q) }), 60)) };
+    expect((await meaningCandidates(slow, 'Q', index, { timeoutMs: 20, coldTimeoutMs: 500 })).notes.length).toBeGreaterThan(0);
+    expect(await meaningCandidates(slow, 'Q', index, { timeoutMs: 20, coldTimeoutMs: 500 })).toEqual({ notes: [], neurons: 0 });
+  });
   it('gives nothing, never an error, on a failure or a timeout', async () => {
     expect(await meaningCandidates({ run: async () => { throw new Error('5028: retired'); } }, 'Q', index)).toEqual({ notes: [], neurons: 0 });
-    expect(await meaningCandidates({ run: () => new Promise(() => {}) }, 'Q', index, { timeoutMs: 20 })).toEqual({ notes: [], neurons: 0 });
+    expect(await meaningCandidates({ run: () => new Promise(() => {}) }, 'Q', index, { timeoutMs: 20, coldTimeoutMs: 20 })).toEqual({ notes: [], neurons: 0 });
     expect(await meaningCandidates({ run: async () => ({ data: [] }) }, 'Q', index)).toEqual({ notes: [], neurons: 0 });
     expect(await meaningCandidates(null, 'Q', index)).toEqual({ notes: [], neurons: 0 });
   });

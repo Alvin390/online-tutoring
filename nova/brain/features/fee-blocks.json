@@ -29,7 +29,10 @@
     "block those who have not paid",
     "unpaid fees",
     "block for what they owe",
-    "still blocked after paying"
+    "still blocked after paying",
+    "paid but still blocked",
+    "paid half still blocked",
+    "part payment still blocked"
   ],
   "keywords": [
     "block",

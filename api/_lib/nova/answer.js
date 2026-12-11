@@ -13,13 +13,15 @@ import INDEX from '../../../nova/brain/index.generated.json';
 import { FORBIDDEN_TOPICS, rawTokens } from '../../../nova/brain/text.js';
 import { retrieveNotes, noteById } from './retrieve.js';
 import { featureAvailability, requiredPlanFor } from './availability.js';
-import { smallTalkKind, smallTalkLang, smallTalkReply } from './smallTalk.js';
+import { smallTalkKind, smallTalkLang, smallTalkReply, withoutGreeting } from './smallTalk.js';
 import { redact } from './redact.js';
 import { buildPrompt, MODEL_SCHEMA, HISTORY_TURNS } from './prompt.js';
 import { writtenAnswer, noteRef, planLine } from './writtenAnswer.js';
 
-const UNAVAILABLE_FOR_PLAN = new Set(['locked_plan', 'switched_off']);
 const SAMPLE_CHARS = 300;
+const REPLY_CHARS = 900;
+// A follow-up scoring this much on its own is a new topic (see step 3).
+export const NEW_TOPIC_SCORE = 6;
 
 const TEXT = {
   offTopic: {
@@ -75,6 +77,8 @@ export async function answerQuestion(input, ctx) {
   // 3. Which notes: a chosen chip, else retrieval on this turn, else with the
   //    previous TEACHER turn (Nova's own text would pin the old topic).
   const learned = ctx.learned ?? [];
+  // "Hi Nova, how do I...": the greeting and Nova's name are not the topic.
+  const topic = withoutGreeting(question) || question;
   let ids = [];
   const pick = input.pick?.noteId;
   if (typeof pick === 'string' && noteById(pick, index) && (!ctx.locked || index.notes[pick].billing === true)) {
@@ -85,21 +89,29 @@ export async function answerQuestion(input, ctx) {
     const previous = teacherTurns.at(-2)?.text;
     // A short turn that points back ("and how do I undo it?") is read with
     // the question before it; otherwise this turn alone, then both together.
-    const both = previous ? `${previous} ${question}` : null;
-    // A pointing-back turn stays on the previous topic first ("for many at
-    // once" after a blocking question is about blocking, not plan limits).
-    if (both && pointsBack(question)) {
-      const ranked = [...retrieveNotes(previous, opts), ...retrieveNotes(both, opts)].map((r) => r.id);
-      ids = [...new Set(ranked)].slice(0, 3);
+    const prevTopic = previous ? withoutGreeting(previous) || previous : null;
+    const both = prevTopic ? `${prevTopic} ${topic}` : null;
+    // A pointing-back turn stays on the previous topic ("for many at once"
+    // after a blocking question is about blocking), unless it names a new
+    // topic strongly on its own ("what about sending an SMS?"). Measured:
+    // new topics score 6.6-9.1 alone, leaning follow-ups about 5.
+    if (both && pointsBack(topic)) {
+      const own = retrieveNotes(topic, opts);
+      const prevTop = retrieveNotes(prevTopic, opts)[0]?.id;
+      const combined = retrieveNotes(both, opts).map((r) => r.id);
+      const ranked = (own[0]?.score ?? 0) >= NEW_TOPIC_SCORE
+        ? [...own.map((r) => r.id), prevTop]
+        : [prevTop, ...own.map((r) => r.id), ...combined];
+      ids = [...new Set(ranked.filter(Boolean))].slice(0, 3);
     }
-    if (!ids.length) ids = retrieveNotes(question, opts).map((r) => r.id);
+    if (!ids.length) ids = retrieveNotes(topic, opts).map((r) => r.id);
     if (!ids.length && both) ids = retrieveNotes(both, opts).map((r) => r.id);
   }
 
   // 4. A locked school: billing notes only, written, no AI.
   if (ctx.locked) {
     if (!ids.length) return { ...out, intent: 'availability', reply: { ...fixed('locked', TEXT.locked[uiLang]), starters: 'billing' } };
-    const entry = await entryFor(noteById(ids[0], index), ctx);
+    const [entry] = await entriesFor([noteById(ids[0], index)], ctx);
     return { ...out, intent: 'how_to', mode: 'written', reply: writtenAnswer(entry) };
   }
 
@@ -112,10 +124,10 @@ export async function answerQuestion(input, ctx) {
     const meaning = await ctx.embed(redactedQuestion, { billingOnly: false });
     out.neurons += meaning.neurons ?? 0;
     if (meaning.notes.length) {
-      const entries = await Promise.all(meaning.notes.map((n) => entryFor(noteById(n.id, index), ctx)));
+      const entries = await entriesFor(meaning.notes.map((n) => noteById(n.id, index)), ctx);
       return { ...out, intent: 'clarify', reply: { type: 'clarify', text: TEXT.clarify[uiLang], steps: [], notes: entries.map(noteRef), written: true } };
     }
-    const r = await ctx.chat({ ...buildPrompt({ history, question: redactedQuestion, page: input.page, lang: uiLang, classify: true }), schema: MODEL_SCHEMA, maxTokens: 60 });
+    const r = await ctx.chat({ ...buildPrompt({ history, question: redactedQuestion, page: input.page, lang: uiLang, classify: true }), schema: MODEL_SCHEMA, maxTokens: 80 });
     out.neurons += r.neurons ?? 0;
     if (!r.ok) { out.modelError = r.reason; out.poolEmpty = r.reason === 'pool_empty'; }
     if (r.ok && r.json?.intent === 'off_topic') {
@@ -125,15 +137,19 @@ export async function answerQuestion(input, ctx) {
   }
 
   // 6. Availability, preferring what the teacher can use.
-  const entries = await Promise.all(ids.map((id) => entryFor(noteById(id, index), ctx)));
-  const usable = entries.filter((e) => e.availability === 'available');
+  const entries = await entriesFor(ids.map((id) => noteById(id, index)), ctx);
   const top = entries[0];
+  let usable = entries.filter((e) => e.availability === 'available');
   let extraLine = '';
   if (top.availability !== 'available') {
-    if (!UNAVAILABLE_FOR_PLAN.has(top.availability) || !usable.length || out.picked) {
+    // Only a feature the PLAN lacks falls back, and only to a related note
+    // the teacher can use (Bronze: fee blocks → plain blocking, plus one plan
+    // line). A switch that is off is the school's choice: say so plainly.
+    usable = usable.filter((e) => top.note.related.includes(e.note.id));
+    if (top.availability !== 'locked_plan' || !usable.length || out.picked) {
       return { ...out, intent: 'availability', mode: 'written', reply: writtenAnswer(top) };
     }
-    if (top.availability === 'locked_plan') extraLine = planLine(top).replace(/ You can change your plan on the Billing tab\.$/, '');
+    extraLine = planLine(top).replace(/ You can change your plan on the Billing tab\.$/, '');
   }
 
   // 7. Written (cool-down) or the model.
@@ -143,17 +159,22 @@ export async function answerQuestion(input, ctx) {
   };
   if (ctx.coolDown) return { ...out, intent: 'how_to', mode: 'written', reply: written() };
 
-  const r = await ctx.chat({ ...buildPrompt({ notes: usable.map((e) => e.note), history, question: redactedQuestion, page: input.page, lang: uiLang }), schema: MODEL_SCHEMA });
+  const r = await ctx.chat({ ...buildPrompt({ notes: usable.map((e) => e.note), lacking: extraLine ? [top.note] : [], history, question: redactedQuestion, page: input.page, lang: uiLang }), schema: MODEL_SCHEMA });
   out.neurons += r.neurons ?? 0;
   if (!r.ok) return { ...out, intent: 'how_to', mode: 'written', modelError: r.reason, poolEmpty: r.reason === 'pool_empty', reply: written() };
 
   const json = r.json;
-  const text = clean(json.reply);
-  const clarify = typeof json.clarify === 'string' ? clean(json.clarify) : '';
+  const text = clip(clean(json.reply));
+  const clarify = typeof json.clarify === 'string' ? clip(clean(json.clarify)) : '';
   if (FORBIDDEN_TOPICS.test(text) || FORBIDDEN_TOPICS.test(clarify)) {
     return { ...out, intent: 'how_to', mode: 'written', gap: gapOf('forbidden_topic'), reply: written() };
   }
   if (json.intent === 'off_topic') return { ...out, mode: 'ai', intent: 'off_topic', reply: fixed('off_topic', TEXT.offTopic[uiLang]) };
+  // The model read the notes and says they don't answer it: never show their
+  // steps anyway. A gap, with the notes offered in case one is close.
+  if (json.intent === 'unknown') {
+    return { ...out, mode: 'ai', intent: 'unknown', gap: gapOf('model_unknown'), reply: { ...fixed('gap', TEXT.gap[uiLang]), notes: usable.map(noteRef) } };
+  }
 
   const usedIds = new Set(usable.map((e) => e.note.id));
   const chosen = (Array.isArray(json.noteIds) ? json.noteIds : []).filter((id) => usedIds.has(id));
@@ -173,8 +194,9 @@ export async function answerQuestion(input, ctx) {
   };
 }
 
-const BACK_WORDS = new Set(['it', 'that', 'this', 'them', 'those', 'these', 'one', 'ones', 'hiyo', 'hilo', 'huyo', 'hao', 'hicho', 'yake', 'wao', 'hii', 'je']);
-const BACK_STARTS = /^(and|also|what about|how about|then|na|pia|je)\b/;
+// Not 'je': in Swahili it opens any question ("Je, ninawezaje...").
+const BACK_WORDS = new Set(['it', 'that', 'this', 'them', 'those', 'these', 'one', 'ones', 'hiyo', 'hilo', 'huyo', 'hao', 'hicho', 'yake', 'wao', 'hii']);
+const BACK_STARTS = /^(and|also|what about|how about|then|na|pia)\b/;
 
 /** A short follow-up that leans on the question before it. */
 export function pointsBack(text) {
@@ -183,9 +205,14 @@ export function pointsBack(text) {
   return BACK_STARTS.test(tokens.join(' ')) || tokens.some((t) => BACK_WORDS.has(t));
 }
 
-async function entryFor(note, ctx) {
-  let setup = {};
-  if (note.setup.length) setup = (await ctx.setupFor(note.setup)) ?? {};
+/** Availability for each note; the setup checks run once for all of them. */
+async function entriesFor(notes, ctx) {
+  const ids = [...new Set(notes.flatMap((n) => n.setup))];
+  const setup = ids.length ? (await ctx.setupFor(ids)) ?? {} : {};
+  return Promise.all(notes.map((note) => entryFor(note, setup, ctx)));
+}
+
+async function entryFor(note, setup, ctx) {
   const availability = featureAvailability(note, { plan: ctx.plan, flags: ctx.flags, setup, isLocked: ctx.locked });
   const requiredPlan = availability === 'locked_plan' ? requiredPlanFor(note, ctx.plan?.overrides ?? null) : null;
   return {
@@ -210,6 +237,14 @@ function clean(text) {
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/ +([.,!?])/g, '$1')
     .trim();
+}
+
+/** At most REPLY_CHARS, cut at a word. */
+function clip(text) {
+  if (text.length <= REPLY_CHARS) return text;
+  const cut = text.slice(0, REPLY_CHARS - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${space > 0 ? cut.slice(0, space) : cut}…`;
 }
 
 const join = (a, b) => (b ? `${a}\n\n${b}` : a);

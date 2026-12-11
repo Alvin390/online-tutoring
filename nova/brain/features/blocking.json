@@ -76,7 +76,7 @@
   "steps": [
     "Open the Students tab.",
     "Press the Block student button on the student's row, or tick several students and press Block selected in the bar that appears.",
-    "Under Why?, choose Unpaid fees or Another reason, and give the reason.",
+    "Under Why?, choose Another reason and type why. Choose Unpaid fees only if it has no lock: it shows a lock when your school's plan or settings don't include fees.",
     "Press Block to confirm.",
     "To unblock one student, open their row and press Cancel Block. To unblock several, press the Blocked filter, tick them and press Unblock selected."
   ]

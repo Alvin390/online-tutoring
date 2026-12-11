@@ -63,12 +63,25 @@ describe('answering from the notes', () => {
     expect(r.reply.notes[0]).toMatchObject({ id: 'blocking', availability: 'available' });
     expect(calls.chat[0].system).toMatch(/Blocking/);
   });
+  it('a greeting in front of a question is not read as the topic', async () => {
+    const { ctx } = setup();
+    const r = await ask('Hi Nova, how do I approve new students?', ctx);
+    // Approvals are switched off at this school: say so, never answer from an
+    // unrelated note that happens to be available.
+    expect(r.reply.notes[0].id).toBe('approvals');
+    expect(r.reply.type).toBe('switched_off');
+  });
+  it('cuts an over-long model reply', async () => {
+    const { ctx } = setup({ model: reply({ intent: 'how_to', noteIds: ['blocking'], reply: 'word '.repeat(400), clarify: '' }) });
+    expect((await ask('how do I block a student', ctx)).reply.text.length).toBeLessThanOrEqual(900);
+  });
   it('Bronze asking to block the ones who have not paid gets plain blocking, plus one Silver line', async () => {
     const { ctx, calls } = setup({ tier: 'bronze', model: reply({ intent: 'how_to', noteIds: ['blocking'], reply: '1. Tick them.\n2. Press Block selected.', clarify: null }) });
     const r = await ask('how do I block the ones who have not paid', ctx);
     expect(r.reply.notes[0].id).toBe('blocking');
     expect(r.reply.text.match(/Silver/g)).toHaveLength(1);
     expect(calls.chat[0].system).not.toMatch(/Add a new charge/);
+    expect(calls.chat[0].system).toMatch(/does NOT include: Blocking for unpaid fees/);
   });
   it('Silver asking the same gets the fee-block steps', async () => {
     const { ctx, calls } = setup({ model: reply({ intent: 'how_to', noteIds: ['fee-blocks'], reply: '1. Tick them.', clarify: null }) });
@@ -152,6 +165,20 @@ describe('when the AI is not used or fails', () => {
 });
 
 describe('questions the brain has no words for', () => {
+  it('notes found but the model says they do not answer it: a gap, never the wrong steps', async () => {
+    const { ctx } = setup({ model: reply({ intent: 'unknown', noteIds: [], reply: '', clarify: null }) });
+    const r = await ask('how do I block a student from another school', ctx);
+    expect(r.reply.type).toBe('gap');
+    expect(r.reply.steps).toEqual([]);
+    expect(r.gap).toMatchObject({ reason: 'model_unknown' });
+  });
+  it('runs the setup checks once for all the notes found', async () => {
+    const seen = [];
+    const { ctx } = setup();
+    ctx.setupFor = async (ids) => { seen.push(ids); return { smsReady: true }; };
+    await ask('how do I send an sms to all parents', ctx);
+    expect(seen).toHaveLength(1);
+  });
   it('offers the notes nearest in meaning as chips, with no chat call', async () => {
     const { ctx, calls } = setup({ meaning: () => ({ notes: [{ id: 'student-details', score: 0.55 }, { id: 'duplicates', score: 0.5 }], neurons: 0.02 }) });
     const r = await ask('the parent got a new line, the old one is on the record', ctx);
@@ -208,6 +235,11 @@ describe('a conversation', () => {
     const { ctx } = setup({ model: reply({ intent: 'how_to', noteIds: [], reply: 'Press Cancel Block.', clarify: null }) });
     const r = await answerQuestion({ messages: convo('how do I block a student', '1. Tick the student. 2. Press Block selected.', q), page: { tab: 'students' }, lang: 'en' }, ctx);
     expect(r.reply.notes[0].id).toBe('blocking');
+  });
+  it.each(['what about sending an sms?', 'Je, ninawezaje kutuma SMS?'])('a follow-up that names a new topic moves to it: %s', async (q) => {
+    const { ctx } = setup({ model: reply({ intent: 'how_to', noteIds: [], reply: 'Open Messages.', clarify: null }) });
+    const r = await answerQuestion({ messages: convo('how do I block a student', '1. Tick the student. 2. Press Block selected.', q), page: { tab: 'students' }, lang: 'en' }, ctx);
+    expect(r.reply.notes[0].id).toBe('sms-send');
   });
   it('a new topic is not pinned by Nova’s last reply', async () => {
     const { ctx } = setup({ model: reply({ intent: 'how_to', noteIds: ['sms-send'], reply: 'Open Messages.', clarify: null }) });

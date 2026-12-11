@@ -11,6 +11,7 @@ import { answerQuestion } from '../_lib/nova/answer.js';
 import { askModel } from '../_lib/nova/model.js';
 import { meaningCandidates } from '../_lib/nova/meaning.js';
 import { normalize } from '../_lib/nova/retrieve.js';
+import { TURN_CHARS } from '../_lib/nova/prompt.js';
 import { runSetupChecks } from '../_lib/nova/setupChecks.js';
 
 /**
@@ -32,7 +33,13 @@ export const SHIPPED = 'A';
 export const NEURONS_PER_QUESTION = 10;
 const STATE_TTL_MS = 30_000;
 
-const turn = z.object({ role: z.enum(['teacher', 'nova']), text: z.string().trim().min(1).max(600) }).strict();
+// The teacher types at most 600 characters. Nova's own replies come back as
+// history and can be longer (the model may write 900); they are cut to the
+// prompt's turn length rather than refused.
+const turn = z.discriminatedUnion('role', [
+  z.object({ role: z.literal('teacher'), text: z.string().trim().min(1).max(600) }).strict(),
+  z.object({ role: z.literal('nova'), text: z.string().trim().min(1).max(4000).transform((t) => t.slice(0, TURN_CHARS)) }).strict(),
+]);
 const schema = z.object({
   messages: z.array(turn).min(1).max(7).refine((m) => m.at(-1).role === 'teacher', 'The last message must be the teacher\u2019s.'),
   page: z.object({ tab: z.string().max(40).optional(), path: z.string().max(200).optional() }).strict().optional(),
