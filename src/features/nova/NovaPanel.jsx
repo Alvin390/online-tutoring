@@ -7,6 +7,14 @@ import NovaWelcome, { welcomed } from './NovaWelcome';
 import { suggestionsFor } from './suggestions';
 import './nova.css';
 
+/** The line under the chat, and the header status, for each kind of failure. */
+const FAILURE_TEXT = {
+  network: { status: "Can't reach Nova", line: "Can't reach Nova right now. Check your connection.", retry: true },
+  busy: { status: 'Busy', line: 'Nova is busy for a moment. Try again in a minute.', retry: true },
+  off: { status: 'Switched off', line: 'Nova has been switched off for your school.', retry: false },
+  error: { status: 'Something went wrong', line: "Nova couldn't answer that just now.", retry: true },
+};
+
 const HelpFeedbackModal = lazy(() => import('@features/reports/components/HelpFeedbackModal'));
 
 /**
@@ -66,7 +74,8 @@ export default function NovaPanel({ tab, plan, flags, locked, onClose }) {
   };
 
   const resting = quota?.left === 0 && quota?.resetsAt ? nairobiTime(quota.resetsAt) : null;
-  const status = failed ? "Can't reach Nova right now" : resting ? `Resting until ${resting}` : 'Ready';
+  const problem = failed ? FAILURE_TEXT[failed.kind] : null;
+  const status = problem ? problem.status : resting ? `Resting until ${resting}` : 'Ready';
 
   return (
     <div className="nova-panel" role="dialog" aria-label="Nova, your assistant" ref={panelRef}>
@@ -118,10 +127,12 @@ export default function NovaPanel({ tab, plan, flags, locked, onClose }) {
       {quota?.low && quota.left > 0 && quota.resetsAt && (
         <p className="nova-quota">About {quota.left} questions left today, then I&apos;ll rest until {nairobiTime(quota.resetsAt)}.</p>
       )}
-      {failed && (
+      {problem && (
         <p className="nova-error" role="alert">
-          Can&apos;t reach Nova right now.{' '}
-          <button type="button" className="nova-link-btn" onClick={() => send()}>Try again</button>
+          {problem.line}{' '}
+          {problem.retry && failed.text && (
+            <button type="button" className="nova-link-btn" onClick={() => send(failed.text)}>Try again</button>
+          )}
         </p>
       )}
 
@@ -139,7 +150,7 @@ export default function NovaPanel({ tab, plan, flags, locked, onClose }) {
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
             }}
           />
-          <button type="submit" className="nova-send" aria-label="Send" disabled={sending || !draft.trim()}>
+          <button type="submit" className="nova-send" aria-label="Send" disabled={sending || !draft.trim() || failed?.kind === 'off'}>
             <i className="bi bi-send-fill" aria-hidden="true" />
           </button>
         </form>

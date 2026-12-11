@@ -30,6 +30,12 @@ describe('feedback', () => {
     expect(day.feedbackByNote).toEqual({ blocking: { up: 2, down: 1 } });
     expect((await db.collection('nova/gaps/items').get()).size).toBe(0);
   });
+  it('keeps counts for note ids with hyphens', async () => {
+    expect((await send({ kind: 'up', noteIds: ['fee-balances'], tab: 'fees', intent: 'how_to' })).status).toBe(200);
+    expect((await send({ kind: 'down', noteIds: ['student-search', 'fee-balances'], tab: 'students', intent: 'how_to' })).status).toBe(200);
+    const day = (await db.doc(`nova/usage/days/${today()}`).get()).data();
+    expect(day.feedbackByNote).toEqual({ 'fee-balances': { up: 1, down: 1 }, 'student-search': { down: 1 } });
+  });
   it('a mismatch also writes a gap, with the question masked', async () => {
     await send({ kind: 'mismatch', noteIds: ['blocking'], tab: 'students', intent: 'how_to', question: 'call 0712345678 how do I block' });
     const gaps = (await db.collection('nova/gaps/items').get()).docs.map((d) => d.data());

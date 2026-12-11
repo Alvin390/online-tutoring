@@ -16,14 +16,15 @@ vi.mock('@shared/config/FlagsContext', () => ({
   useFlags: () => flags,
 }));
 vi.mock('@features/billing/hooks/usePlan', () => ({ usePlan: () => ({ tier: 'silver', features: { fees: true, feePayments: true, feeBlocks: true, bulkSms: true, nova: true, basicBlocks: true, sessions: true, calendar: true, whatsappOneToOne: true }, has: () => true }) }));
-vi.mock('@features/billing/context/billingContextValue', () => ({ useOptionalBilling: () => ({ isLocked: false }) }));
+let billingState;
+vi.mock('@features/billing/context/billingContextValue', () => ({ useOptionalBilling: () => billingState }));
 const askNova = vi.fn();
 const sendNovaFeedback = vi.fn(async () => ({ ok: true }));
 vi.mock('@services/api/nova', () => ({ askNova: (...a) => askNova(...a), sendNovaFeedback: (...a) => sendNovaFeedback(...a) }));
 
 const { default: NovaLauncher } = await import('../../../src/features/nova/NovaLauncher.jsx');
 const { NovaReplyCard } = await import('../../../src/features/nova/cards/NovaCards.jsx');
-const { loadHistory, saveHistory, HISTORY_KEY } = await import('../../../src/features/nova/useNovaChat.js');
+const { loadHistory, saveHistory, turnsFor, HISTORY_KEY } = await import('../../../src/features/nova/useNovaChat.js');
 const { NOVA_CAPABILITIES: CLIENT_CAPS } = await import('../../../src/features/nova/capabilities.js');
 const { NOVA_CAPABILITIES: SERVER_CAPS } = await import('../../../api/_lib/nova/smallTalk.js');
 const { WELCOME_TEXT } = await import('../../../src/features/nova/NovaWelcome.jsx');
@@ -31,6 +32,7 @@ const { WELCOME_TEXT } = await import('../../../src/features/nova/NovaWelcome.js
 beforeEach(() => {
   authState = { user: { uid: 't' }, isTeacher: true, isSuperadmin: false, role: 'teacher' };
   flags = { 'nova.enabled': true, 'fees.enabled': true };
+  billingState = { isLocked: false, isExpired: false };
   sessionStorage.clear();
   localStorage.clear();
   askNova.mockReset();
@@ -151,6 +153,64 @@ describe('history and welcome', () => {
     expect(WELCOME_TEXT).toMatch(/kept, with numbers and codes removed/);
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(localStorage.getItem('nova:welcomed:v1')).toBe('1');
+  });
+});
+
+const askOnce = async (path, text = 'how do I block a student') => {
+  localStorage.setItem('nova:welcomed:v1', '1');
+  at(path);
+  fireEvent.click(button());
+  const box = await screen.findByRole('textbox', { name: /message/i });
+  fireEvent.change(box, { target: { value: text } });
+  await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }); });
+  return box;
+};
+const apiError = (status, code) => Object.assign(new Error(code), { status, code });
+
+describe('when Nova cannot answer', () => {
+  it('busy (429): says to wait a moment, and keeps the question', async () => {
+    askNova.mockRejectedValue(apiError(429, 'nova_busy'));
+    const box = await askOnce('/dashboard');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/busy/i));
+    expect(box.value).toBe('how do I block a student');
+  });
+  it('switched off (403): says so, with no Try again', async () => {
+    askNova.mockRejectedValue(apiError(403, 'nova_off'));
+    await askOnce('/dashboard');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/switched off/i));
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+  it('waits longer than the server’s slowest answer', async () => {
+    const { NOVA_TIMEOUT_MS } = await vi.importActual('../../../src/services/api/nova.js');
+    expect(NOVA_TIMEOUT_MS).toBeGreaterThanOrEqual(30_000);
+  });
+});
+
+describe('an expired school', () => {
+  it('offers the billing starters, like a locked one', async () => {
+    billingState = { isLocked: false, isExpired: true };
+    localStorage.setItem('nova:welcomed:v1', '1');
+    at('/dashboard/students');
+    fireEvent.click(button());
+    expect(await screen.findByRole('button', { name: 'How do I renew my plan?' })).toBeTruthy();
+  });
+});
+
+describe('the conversation sent to the server', () => {
+  it('sends the question a chip stood for, never the chip title', () => {
+    const turns = turnsFor([
+      { id: '1', role: 'teacher', text: 'the bill thing', sent: 'the bill thing' },
+      { id: '2', role: 'nova', reply: { type: 'clarify', text: 'Did you mean one of these?' } },
+      { id: '3', role: 'teacher', text: 'Invoices', sent: 'the bill thing' },
+    ]);
+    expect(turns.filter((t) => t.role === 'teacher').map((t) => t.text)).toEqual(['the bill thing', 'the bill thing']);
+  });
+  it('returns focus to the Nova button on close', async () => {
+    localStorage.setItem('nova:welcomed:v1', '1');
+    at('/dashboard');
+    fireEvent.click(button());
+    fireEvent.click(await screen.findByRole('button', { name: 'Close Nova' }));
+    await waitFor(() => expect(document.activeElement).toBe(button()));
   });
 });
 

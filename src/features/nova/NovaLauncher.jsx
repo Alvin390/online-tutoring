@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuthState } from '@features/auth/context/AuthContext';
 import { useFlag, useFlags } from '@shared/config/FlagsContext';
@@ -29,10 +29,17 @@ export default function NovaLauncher() {
   const buttonRef = useRef(null);
   const focusTimer = useRef(null);
 
-  const close = useCallback(() => {
-    setOpen(false);
-    buttonRef.current?.focus();
-  }, []);
+  const close = useCallback(() => setOpen(false), []);
+
+  // The button is not rendered while the panel is open: focus it once it is back.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open) wasOpen.current = true;
+    else if (wasOpen.current) {
+      wasOpen.current = false;
+      buttonRef.current?.focus();
+    }
+  }, [open]);
 
   if (!on || !auth?.user || !auth.isTeacher || !WHERE.test(pathname)) return null;
 
@@ -58,7 +65,7 @@ export default function NovaLauncher() {
       )}
       {open && (
         <Suspense fallback={null}>
-          <NovaPanel tab={tab} plan={plan} flags={flags} locked={billing?.isLocked === true} onClose={close} />
+          <NovaPanel tab={tab} plan={plan} flags={flags} locked={billing?.isLocked === true || billing?.isExpired === true} onClose={close} />
         </Suspense>
       )}
     </>

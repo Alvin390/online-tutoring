@@ -35,7 +35,7 @@ function Chips({ items, onChoose, label }) {
   );
 }
 
-function Feedback({ reply, onFeedback }) {
+function Feedback({ onFeedback }) {
   if (!onFeedback) return null;
   return (
     <div className="nova-feedback">
@@ -94,7 +94,7 @@ export function NovaReplyCard({ reply, starters = [], onAsk, onPick, onNone, onH
       {['greeting', 'about'].includes(reply?.type) && (
         <Chips label="Try asking" items={starters.map((q) => ({ key: q, label: q }))} onChoose={(item) => onAsk(item.label)} />
       )}
-      {answered && <Feedback reply={reply} onFeedback={onFeedback} />}
+      {answered && <Feedback onFeedback={onFeedback} />}
     </div>
   );
 }
