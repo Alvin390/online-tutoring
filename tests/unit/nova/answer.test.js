@@ -224,6 +224,18 @@ describe('choosing a chip', () => {
   });
 });
 
+describe('none of these', () => {
+  it('records the original question as a gap, with no AI and no chips', async () => {
+    const { ctx, calls } = setup();
+    const r = await ask('the parent got a new line, the old one is on the record', ctx, { none: true });
+    expect(r.reply.type).toBe('gap');
+    expect(r.gap).toMatchObject({ reason: 'none_of_these' });
+    expect(r.intent).toBe('none_of_these');
+    expect(calls.chat).toHaveLength(0);
+    expect(calls.embed).toHaveLength(0);
+  });
+});
+
 describe('a conversation', () => {
   const convo = (...turns) => turns.map((text, i) => ({ role: i % 2 ? 'nova' : 'teacher', text }));
   it('a short follow-up keeps the topic', async () => {

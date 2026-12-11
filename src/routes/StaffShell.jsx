@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { AuthProvider } from '@features/auth/context/AuthContext';
 import { BillingProvider } from '@features/billing/context/BillingContext';
 import FlagsLiveSync from '@shared/config/FlagsLiveSync';
+import NovaLauncher from '@features/nova/NovaLauncher';
 
 /**
  * The staff side of the app — Phase 13 / 08 A1.
@@ -42,6 +43,8 @@ export default function StaffShell() {
       <BillingProvider>
         <FlagsLiveSync />
         <Outlet />
+        {/* 021Fixes / 05: Nova's button (dashboard and billing only). */}
+        <NovaLauncher />
       </BillingProvider>
     </AuthProvider>
   );

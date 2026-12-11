@@ -47,7 +47,7 @@ const TEXT = {
 };
 
 /**
- * @param input { messages: [{ role: 'teacher'|'nova', text }], pick?: { noteId }, page?: { tab }, lang?: 'en'|'sw' }
+ * @param input { messages: [{ role: 'teacher'|'nova', text }], pick?: { noteId }, none?: true, page?: { tab }, lang?: 'en'|'sw' }
  * @param ctx { plan, tier, flags, locked, coolDown, prices | priceOf(tier), shipped, learned, now, setupFor, chat, embed, index? }
  * @returns {Promise<{ reply, intent, mode: 'ai'|'written'|'none', neurons, gap, poolEmpty, picked, modelError }>}
  */
@@ -60,6 +60,12 @@ export async function answerQuestion(input, ctx) {
   const uiLang = input.lang === 'sw' ? 'sw' : 'en';
   const out = { intent: 'unknown', mode: 'none', neurons: 0, gap: null, poolEmpty: false, picked: null, modelError: null };
   const gapOf = (reason) => ({ reason, sample: redact(question).slice(0, SAMPLE_CHARS), tab, plan: ctx.tier ?? null });
+
+  // 0. "None of these" under the chips: the teacher's original question is a
+  //    gap. Never sent on as a new message, never the AI.
+  if (input.none === true) {
+    return { ...out, intent: 'none_of_these', gap: gapOf('none_of_these'), reply: fixed('gap', TEXT.gap[uiLang]) };
+  }
 
   // 1. Small talk: never a gap, never the AI.
   const kind = smallTalkKind(question);

@@ -62,3 +62,15 @@ export function clearDraft() {
     // Nothing to clear.
   }
 }
+
+/**
+ * 021Fixes / 05: open Help & feedback on the right tab with the teacher's
+ * question already written, when Nova couldn't answer it. Never overwrites
+ * something the teacher has already started typing.
+ */
+export function prefillDraft(tab, description) {
+  const draft = loadDraft();
+  const fields = draft[tab];
+  if (!fields) return;
+  saveDraft({ ...draft, tab, [tab]: { ...fields, description: fields.description?.trim() ? fields.description : description } });
+}

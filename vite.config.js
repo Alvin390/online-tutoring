@@ -145,6 +145,9 @@ export default defineConfig({
           '**/RefusedPaymentsPanel-*.js',
           '**/jspdf*.js', '**/html2canvas*.js', '**/index.es-*.js', '**/purify.es-*.js',
           '**/stats.html', '**/stats.json',
+          // 021Fixes / 05: Nova's panel, and the small modules its launcher split out
+          // of the dashboard chunk (the plan hook, tab list and help draft).
+          '**/NovaPanel-*.js', '**/usePlan-*.js', '**/dashboardTabs-*.js', '**/reportDraft-*.js',
         ],
         runtimeCaching: [
           {

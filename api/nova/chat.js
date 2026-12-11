@@ -45,6 +45,8 @@ const schema = z.object({
   page: z.object({ tab: z.string().max(40).optional(), path: z.string().max(200).optional() }).strict().optional(),
   lang: z.enum(['en', 'sw']).optional(),
   pick: z.object({ noteId: z.string().max(60) }).strict().optional(),
+  // "None of these" under the chips (021Fixes / 05).
+  none: z.literal(true).optional(),
 }).strict();
 
 let stateCache = null; // { at, data }
@@ -139,6 +141,7 @@ export default createHandler({
     const leftNeurons = poolEmptyUntil > now ? 0 : Math.max(0, share - used - result.neurons);
     return {
       ...result.reply,
+      intent: result.intent,
       quota: {
         left: Math.floor(leftNeurons / NEURONS_PER_QUESTION),
         share: Math.floor(share / NEURONS_PER_QUESTION),
