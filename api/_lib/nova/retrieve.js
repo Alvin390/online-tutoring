@@ -74,6 +74,9 @@ export function normalize(text, index = INDEX) {
   for (const w of rawTokens(text)) {
     // Numbers and student tokens ([S1], phase 06) say nothing about the topic.
     if (/^\d+$/.test(w) || /^s\d+$/.test(w)) continue;
+    // A pasted M-Pesa code (10 letters and digits) means the question is
+    // about an M-Pesa message (021Fixes / 04).
+    if (/^(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{10}$/.test(w)) { out.push(...canon('mpesa', maps)); continue; }
     const words = canon(w, maps);
     const known = maps.swahili.has(w) || maps.synonym.has(w) || words.every((t) => terms.has(t));
     if (known || words.length === 0) { out.push(...words); continue; }

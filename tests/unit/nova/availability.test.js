@@ -37,6 +37,15 @@ describe('featureAvailability', () => {
   });
   // 021Fixes / 03 (plan truth): Pay now is Gold, behind payments.daraja, and
   // needs the school's M-Pesa set up.
+  // 021Fixes / 04: the one-use rule is OFF by default. It once sat in the
+  // receipts note's flags, which told every new school that approving M-Pesa
+  // messages was switched off.
+  it('M-Pesa receipts do not depend on the one-use rule; the rule has its own note', async () => {
+    const { default: INDEX } = await import('../../../nova/brain/index.generated.json');
+    const flags = { 'fees.enabled': true, 'payments.oneUsePerMpesa': false };
+    expect(featureAvailability(INDEX.notes.receipts, ctx('silver', { flags }))).toBe('available');
+    expect(featureAvailability(INDEX.notes['mpesa-one-use'], ctx('silver', { flags }))).toBe('switched_off');
+  });
   it('Pay now: needs setup on Gold with no M-Pesa, and a higher plan on Silver', async () => {
     const { loadNotes } = await import('../../../nova/brain/load.node.js');
     const note = loadNotes().find((n) => n.id === 'mpesa-pay-now');

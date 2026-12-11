@@ -72,6 +72,11 @@ export function buildIndex(notes, words) {
     }
   });
 
+  // 021Fixes / 04: what the meaning fallback embeds, exactly as measured in
+  // phase 00, and a hash of it all to key the Worker's vector cache.
+  const texts = notes.map((n) => [n.title, n.summary, ...n.aliases, ...n.faqs.map((f) => f.q)].join('. '));
+  const embed = { hash: fnv1a(JSON.stringify(texts)), texts };
+
   const maps = wordMaps(words);
   return {
     v: 1,
@@ -79,9 +84,20 @@ export function buildIndex(notes, words) {
     notes: Object.fromEntries(notes.map((n) => [n.id, Object.fromEntries(RUNTIME_FIELDS.map((f) => [f, n[f]]))])),
     terms,
     phrases,
+    embed,
     words: { synonyms: words.synonyms, swahili: words.swahili, stop: words.stop },
     // Spellings a misspelling may be corrected to: index words plus the raw
     // synonym and Swahili words (before they are mapped).
     surface: [...new Set([...Object.keys(terms), ...maps.surface])].sort(),
   };
+}
+
+/** FNV-1a, 32 bits, as 8 hex digits: a cache key, not security. */
+function fnv1a(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
 }

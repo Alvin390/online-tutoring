@@ -1,24 +1,18 @@
 {
   "planFeature": "feePayments",
   "flags": [
-    "fees.enabled",
-    "payments.oneUsePerMpesa"
+    "fees.enabled"
   ],
   "setup": [],
   "billing": false,
   "rules": [
     "Complete payment records their whole balance as paid. Partial payment records what you type, and the rest stays owing.",
     "Paying the whole balance lifts a fee block by itself.",
-    "Each M-Pesa message can be used once in the whole school. A message already used is refused and listed under refused payments, where you can Accept one that really is theirs (for example, siblings).",
     "Approving several can be undone for 30 minutes from Recent actions."
   ],
   "limits": [],
   "errors": [],
   "faqs": [
-    {
-      "q": "A student says their M-Pesa message was refused.",
-      "a": "It was already used by another student. Find it in the refused payments list and press Accept if it really is theirs, for example siblings sharing one payment."
-    },
     {
       "q": "The parent paid only half. What do I do?",
       "a": "Press Approve, choose Partial payment and type the amount. The rest stays owing."
@@ -41,13 +35,13 @@
     "paid",
     "confirm",
     "message",
-    "code",
-    "refused"
+    "code"
   ],
   "related": [
     "record-payment",
     "fee-balances",
-    "blocking"
+    "blocking",
+    "mpesa-one-use"
   ],
   "tours": [],
   "uiLabels": [
@@ -56,8 +50,7 @@
     "Complete payment",
     "Partial payment",
     "Amount paid (KES)",
-    "New Payment Receipt (Pending)",
-    "M-Pesa messages refused because they were already used. Accept one that really is theirs (for example, siblings)."
+    "New Payment Receipt (Pending)"
   ],
   "verifiedAt": "e33c918",
   "id": "receipts",

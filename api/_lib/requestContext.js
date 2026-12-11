@@ -58,3 +58,23 @@ export async function edgeLimitAllows(key) {
     return true;
   }
 }
+
+/** 021Fixes / 04: the Workers AI binding, or null (scripts, tests, no binding). */
+export function aiBinding() {
+  return store.getStore()?.ai ?? null;
+}
+
+/**
+ * 021Fixes / 04: Nova's burst limit (NOVA_BURST, 10 a minute per teacher).
+ * Fails open like edgeLimitAllows: no binding or an error allows the call.
+ */
+export async function novaBurstAllows(key) {
+  const limiter = store.getStore()?.novaBurst;
+  if (typeof limiter?.limit !== 'function') return true;
+  try {
+    const { success } = await limiter.limit({ key });
+    return success !== false;
+  } catch {
+    return true;
+  }
+}

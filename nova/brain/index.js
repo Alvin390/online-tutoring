@@ -17,6 +17,7 @@ export const NOTE_IDS = Object.freeze([
   'fees-setup',
   'help-reports',
   'invoices',
+  'mpesa-one-use',
   'mpesa-pay-now',
   'nova',
   'preclass-reminders',

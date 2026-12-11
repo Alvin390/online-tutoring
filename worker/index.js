@@ -117,6 +117,9 @@ function contextFor(ctx, env) {
   return {
     waitUntil: typeof ctx?.waitUntil === 'function' ? (p) => ctx.waitUntil(p) : null,
     passLimiter: env?.CHECKIN_PASS_LIMITER ?? null,
+    // 021Fixes / 04: Workers AI and Nova's per-teacher burst limiter.
+    ai: env?.AI ?? null,
+    novaBurst: env?.NOVA_BURST ?? null,
     // 013Fixes / 37: the deployed version, for the owner console.
     version: env?.CF_VERSION_METADATA ?? null,
   };

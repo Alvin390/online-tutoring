@@ -1,0 +1,143 @@
+import { createHash } from 'node:crypto';
+import { createHandler } from '../_lib/handler.js';
+import { getDb, FieldValue } from '../_lib/firebaseAdmin.js';
+import { z } from '../_lib/validate.js';
+import { ApiError } from '../_lib/errors.js';
+import { getFlags } from '../_lib/flags.js';
+import { cachedPlan, planRefs, rememberPlan } from '../_lib/schoolPlan.js';
+import { planPrices } from '../_lib/planPrices.js';
+import { aiBinding, novaBurstAllows } from '../_lib/requestContext.js';
+import { answerQuestion } from '../_lib/nova/answer.js';
+import { askModel } from '../_lib/nova/model.js';
+import { meaningCandidates } from '../_lib/nova/meaning.js';
+import { normalize } from '../_lib/nova/retrieve.js';
+import { runSetupChecks } from '../_lib/nova/setupChecks.js';
+
+/**
+ * Nova's chat — 021Fixes / 04. Thin I/O around answerQuestion
+ * (api/_lib/nova/answer.js), which decides every reply.
+ *
+ * No `feature:` option, on purpose: requireFeature waves a superadmin through
+ * every feature, but Nova must answer as THIS school's plan allows (phase 01),
+ * so the handler reads schoolPlan itself.
+ *
+ * Reads: flags (cached), then one batched read of today's usage plus the
+ * plan and nova/state when they aren't cached (30 s each). Writes: one usage commit, plus the gap and the pool state when
+ * there are any.
+ */
+
+/** The release whose capabilities have shipped (moved on at each release). */
+export const SHIPPED = 'A';
+/** Phase 00: about 7.3 neurons a question with real notes; planned at 10. */
+export const NEURONS_PER_QUESTION = 10;
+const STATE_TTL_MS = 30_000;
+
+const turn = z.object({ role: z.enum(['teacher', 'nova']), text: z.string().trim().min(1).max(600) }).strict();
+const schema = z.object({
+  messages: z.array(turn).min(1).max(7).refine((m) => m.at(-1).role === 'teacher', 'The last message must be the teacher\u2019s.'),
+  page: z.object({ tab: z.string().max(40).optional(), path: z.string().max(200).optional() }).strict().optional(),
+  lang: z.enum(['en', 'sw']).optional(),
+  pick: z.object({ noteId: z.string().max(60) }).strict().optional(),
+}).strict();
+
+let stateCache = null; // { at, data }
+
+/** For tests: forget the cached nova/state. */
+export function resetNovaStateCache() { stateCache = null; }
+
+const utcDate = (now) => new Date(now).toISOString().slice(0, 10);
+const nextUtcMidnight = (now) => { const d = new Date(now); d.setUTCHours(24, 0, 0, 0); return d.getTime(); };
+const millis = (v) => (v == null ? 0 : typeof v.toMillis === 'function' ? v.toMillis() : v instanceof Date ? v.getTime() : Number(v) || 0);
+
+function modelOptions() {
+  try { return JSON.parse(process.env.NOVA_MODEL_OPTIONS || '{}'); } catch { return {}; }
+}
+
+export default createHandler({
+  method: 'POST',
+  auth: true,
+  role: 'teacher',
+  schema,
+  handle: async ({ body, user }) => {
+    const flags = await getFlags();
+    if (flags['nova.enabled'] !== true) throw new ApiError(403, 'nova_off', 'Nova is switched off for your school.');
+    if (!(await novaBurstAllows(`nova:${user.uid}`))) throw new ApiError(429, 'nova_busy', 'Give me a moment, then ask again.');
+
+    const db = getDb();
+    const now = Date.now();
+    const today = utcDate(now);
+    // One batched read for whatever isn't cached: the plan's two documents,
+    // nova/state and today's usage.
+    const usageRef = db.doc(`nova/usage/days/${today}`);
+    const cached = cachedPlan(now);
+    const freshState = stateCache && now - stateCache.at < STATE_TTL_MS ? stateCache.data : null;
+    const refs = [usageRef, ...(freshState ? [] : [db.doc('nova/state')]), ...(cached ? [] : planRefs(db))];
+    const [usageSnap, ...rest] = await db.getAll(...refs);
+    let state = freshState;
+    if (!state) {
+      const snap = rest.shift();
+      state = snap.exists ? snap.data() : {};
+      stateCache = { at: now, data: state };
+    }
+    const plan = cached ?? rememberPlan(rest[0], rest[1], now);
+    if (plan.features?.nova !== true) throw new ApiError(403, 'nova_not_on_plan', 'Nova is not on your plan.');
+
+    const defaultShare = Number(process.env.NOVA_DEFAULT_SHARE) || 600;
+    const share = state.date === today ? (Number(state.shareNeurons) || 0) + (Number(state.extraNeurons) || 0) : defaultShare;
+    const used = Number(usageSnap.exists ? usageSnap.data().neurons : 0) || 0;
+    const poolEmpty = millis(state.poolEmptyUntil) > now;
+    const locked = flags['billing.enabled'] === true && (plan.status === 'locked' || plan.status === 'expired');
+
+    const ai = aiBinding();
+    const result = await answerQuestion(body, {
+      plan,
+      tier: plan.tier,
+      flags,
+      locked,
+      coolDown: used >= share || poolEmpty,
+      shipped: SHIPPED,
+      learned: Array.isArray(state.learnedWords) ? state.learnedWords : [],
+      now,
+      priceOf: async (tier) => (await planPrices(db, { background: true }).catch(() => null))?.prices?.[tier] ?? null,
+      setupFor: (ids) => runSetupChecks(db, ids),
+      chat: (req) => askModel(ai, { model: process.env.NOVA_MODEL, options: modelOptions(), ...req }),
+      embed: (question, opts) => meaningCandidates(ai, question, undefined, opts),
+    });
+
+    // One usage commit for every question; the gap and the pool state only when needed.
+    const count = {
+      date: today,
+      questions: FieldValue.increment(1),
+      neurons: FieldValue.increment(result.neurons),
+      byIntent: { [result.intent]: FieldValue.increment(1) },
+      ...(result.mode === 'ai' ? { aiAnswers: FieldValue.increment(1) } : {}),
+      ...(result.mode === 'written' ? { writtenAnswers: FieldValue.increment(1) } : {}),
+      ...(result.modelError ? { modelErrors: { [result.modelError]: FieldValue.increment(1) } } : {}),
+    };
+    const writes = [db.doc(`nova/usage/days/${today}`).set(count, { merge: true })];
+    if (result.gap) {
+      const key = createHash('sha1').update(`${normalize(result.gap.sample).join(' ')}|${result.gap.tab ?? ''}`).digest('hex');
+      writes.push(db.doc(`nova/gaps/items/${key}`).set({
+        count: FieldValue.increment(1), lastAt: new Date(now), sample: result.gap.sample, tab: result.gap.tab, plan: result.gap.plan, reason: result.gap.reason,
+      }, { merge: true }));
+    }
+    let poolEmptyUntil = millis(state.poolEmptyUntil);
+    if (result.poolEmpty) {
+      poolEmptyUntil = nextUtcMidnight(now);
+      writes.push(db.doc('nova/state').set({ poolEmptyUntil: new Date(poolEmptyUntil) }, { merge: true }));
+      stateCache = { at: now, data: { ...state, poolEmptyUntil } };
+    }
+    await Promise.all(writes);
+
+    const leftNeurons = poolEmptyUntil > now ? 0 : Math.max(0, share - used - result.neurons);
+    return {
+      ...result.reply,
+      quota: {
+        left: Math.floor(leftNeurons / NEURONS_PER_QUESTION),
+        share: Math.floor(share / NEURONS_PER_QUESTION),
+        resetsAt: new Date(nextUtcMidnight(now)).toISOString(),
+        low: leftNeurons <= share * 0.2,
+      },
+    };
+  },
+});
