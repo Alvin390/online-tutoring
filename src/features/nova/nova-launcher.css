@@ -12,13 +12,20 @@
   padding: 0;
   display: grid;
   place-items: center;
-  isolation: isolate;
-  background: var(--bs-body-bg, #fff);
+  background: transparent;
   box-shadow: 0 6px 18px rgba(68, 56, 140, 0.28), 0 0 0 3px rgba(102, 126, 234, 0.18);
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.nova-launcher img { border-radius: 50%; }
+/* The white disc is its own layer, so the label can slide out from behind it. */
+.nova-launcher::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--bs-body-bg, #fff);
+}
+.nova-launcher img { position: relative; z-index: 1; border-radius: 50%; }
 .nova-launcher:active { transform: scale(0.96); }
 .nova-launcher:focus-visible { outline: 3px solid var(--primary-color, #667eea); outline-offset: 3px; }
 

@@ -166,6 +166,8 @@
   background-color: var(--nova-wall);
   background-image: radial-gradient(rgba(102, 126, 234, 0.13) 1px, transparent 1.4px);
   background-size: 18px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(85, 99, 214, 0.35) transparent;
 }
 .nova-disclosure {
   align-self: center;
@@ -290,6 +292,8 @@
 .nova-welcome ul { text-align: left; padding-left: 1.2rem; }
 .nova-welcome-title { font-size: 1.2rem; margin: 8px 0; }
 .nova-welcome-small { font-size: 0.8rem; color: var(--nova-muted); text-align: left; }
+.nova-welcome .btn-primary { border: 0; border-radius: 999px; padding: 9px 0; background: var(--nova-gradient); font-weight: 600; }
+.nova-welcome .btn-primary:focus-visible { outline: 3px solid #b9c2f7; outline-offset: 2px; box-shadow: none; }
 
 .nova-student { margin-top: 8px; }
 .nova-fields { list-style: none; padding: 0; margin: 4px 0 8px; font-size: 0.88rem; }
