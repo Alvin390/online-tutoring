@@ -57,19 +57,20 @@ export function NovaStatusBar({ quota, failed }) {
       <span className="nova-statusbar-camera" aria-hidden="true" />
       <span className="nova-statusbar-icons" aria-hidden="true">
         <i className={`bi bi-reception-${bars}`} />
+        <span className="nova-battery-pct">{Math.round(level * 100)}%</span>
         <span className={level < 0.2 ? 'nova-battery nova-battery-low' : 'nova-battery'} style={{ '--level': level }} />
       </span>
     </div>
   );
 }
 
-/** Back, home and recents: decoration, so nothing here can be focused or pressed. */
+/** One UI's three buttons (recents, home, back): decoration, so nothing here can be focused or pressed. */
 export function NovaNavBar() {
   return (
     <div className="nova-navbar" aria-hidden="true">
-      <i className="bi bi-caret-left" />
-      <i className="bi bi-circle" />
-      <i className="bi bi-square" />
+      <i className="nova-nav-recents" />
+      <i className="bi bi-app" />
+      <i className="bi bi-chevron-left" />
     </div>
   );
 }

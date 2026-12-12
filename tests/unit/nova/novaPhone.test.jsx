@@ -51,4 +51,15 @@ describe('the phone chrome (022Fixes / 02)', () => {
     expect(bar.querySelectorAll('button, a, input, [tabindex]').length).toBe(0);
     expect(bar.children.length).toBe(3);
   });
+
+  it('a Galaxy: One UI nav order (recents, home, back) and a battery percentage', () => {
+    const { container } = render(<NovaNavBar />);
+    expect([...container.firstChild.children].map((c) => c.className)).toEqual(['nova-nav-recents', 'bi bi-app', 'bi bi-chevron-left']);
+    cleanup();
+    render(<NovaStatusBar quota={{ left: 30, share: 60 }} failed={null} />);
+    expect(screen.getByText('50%')).toBeTruthy();
+    cleanup();
+    render(<NovaStatusBar quota={null} failed={null} />);
+    expect(screen.getByText('100%')).toBeTruthy();
+  });
 });
