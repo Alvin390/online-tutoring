@@ -24,6 +24,7 @@ vi.mock('@services/api/nova', () => ({ askNova: (...a) => askNova(...a), sendNov
 
 const { default: NovaLauncher, __resetNovaIntro } = await import('../../../src/features/nova/NovaLauncher.jsx');
 const { NovaReplyCard } = await import('../../../src/features/nova/cards/NovaCards.jsx');
+const { headerStatus } = await import('../../../src/features/nova/NovaPanel.jsx');
 const { loadHistory, saveHistory, turnsFor, HISTORY_KEY } = await import('../../../src/features/nova/useNovaChat.js');
 const { NOVA_CAPABILITIES: CLIENT_CAPS } = await import('../../../src/features/nova/capabilities.js');
 const { NOVA_CAPABILITIES: SERVER_CAPS } = await import('../../../api/_lib/nova/smallTalk.js');
@@ -422,5 +423,33 @@ describe('history belongs to one login', () => {
     expect(loadHistory('teacher-a')).toHaveLength(1);
     expect(loadHistory('teacher-b')).toEqual([]);
     expect(sessionStorage.getItem(HISTORY_KEY)).toBeNull();
+  });
+});
+
+describe('the phone look (022Fixes / 03)', () => {
+  it('the header status reads like a messenger', () => {
+    expect(headerStatus({})).toBe('online');
+    expect(headerStatus({ sending: true })).toBe('typing…');
+    expect(headerStatus({ problem: { status: "Can't reach Nova" } })).toBe("Can't reach Nova");
+    expect(headerStatus({ resting: '3:00 am' })).toBe('resting until 3:00 am');
+    expect(headerStatus({ sending: true, problem: { status: 'Busy' } })).toBe('typing…');
+  });
+
+  it('keeps the AI disclosure, and shows typing while Nova answers', async () => {
+    let finish;
+    askNova.mockReturnValue(new Promise((r) => { finish = r; }));
+    await askOnce('/dashboard');
+    expect(screen.getByText('Nova is an AI assistant and may make mistakes.')).toBeTruthy();
+    expect(screen.getByText('typing…')).toBeTruthy();
+    await act(async () => { finish({ type: 'answer', text: 'Done.', notes: [] }); });
+    expect(screen.getByText('online')).toBeTruthy();
+  });
+
+  it('the frame carries the status bar and the decorative nav bar', async () => {
+    await askOnce('/dashboard');
+    const panel = screen.getByRole('dialog', { name: 'Nova, your assistant' });
+    expect(panel.querySelector('.nova-statusbar')).toBeTruthy();
+    expect(panel.querySelector('.nova-navbar[aria-hidden="true"]')).toBeTruthy();
+    expect(panel.querySelector('.nova-screen .nova-composer')).toBeTruthy();
   });
 });

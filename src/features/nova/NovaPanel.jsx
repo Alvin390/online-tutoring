@@ -5,6 +5,7 @@ import { useNovaChat } from './useNovaChat';
 import { NovaReplyCard, nairobiTime } from './cards/NovaCards';
 import NovaWelcome, { welcomed } from './NovaWelcome';
 import { suggestionsFor } from './suggestions';
+import { NovaNavBar, NovaStatusBar } from './NovaPhoneChrome';
 import './nova.css';
 
 /** The line under the chat, and the header status, for each kind of failure. */
@@ -15,12 +16,21 @@ const FAILURE_TEXT = {
   error: { status: 'Something went wrong', line: "Nova couldn't answer that just now.", retry: true },
 };
 
+/** The line under Nova's name, as a messenger shows it (022Fixes / 03). */
+export function headerStatus({ sending, problem, resting }) {
+  if (sending) return 'typing…';
+  if (problem) return problem.status;
+  if (resting) return `resting until ${resting}`;
+  return 'online';
+}
+
 const HelpFeedbackModal = lazy(() => import('@features/reports/components/HelpFeedbackModal'));
 
 /**
- * Nova's chat window — 021Fixes / 05. Loaded only when the teacher opens it
- * (NovaLauncher). A phone-sized card on desktop that leaves the page usable;
- * a full-height sheet on phones. Listeners exist only while it is open.
+ * Nova's chat window — 021Fixes / 05, 022Fixes / 03. Loaded only when the
+ * teacher opens it (NovaLauncher). On desktop, a messenger on a phone that
+ * leaves the page usable; on phones, a full-height sheet without the frame.
+ * Listeners and the clock exist only while it is open.
  */
 export default function NovaPanel({ tab, uid, plan, flags, locked, onClose }) {
   const { messages, sending, failed, quota, ask, clear } = useNovaChat({ tab, uid });
@@ -76,88 +86,96 @@ export default function NovaPanel({ tab, uid, plan, flags, locked, onClose }) {
 
   const resting = quota?.left === 0 && quota?.resetsAt ? nairobiTime(quota.resetsAt) : null;
   const problem = failed ? FAILURE_TEXT[failed.kind] : null;
-  const status = problem ? problem.status : resting ? `Resting until ${resting}` : 'Ready';
+  const status = headerStatus({ sending, problem, resting });
 
   return (
     <div className="nova-panel" role="dialog" aria-label="Nova, your assistant" ref={panelRef}>
-      <header className="nova-head">
-        <img src="/nova/nova-64.webp" alt="" width="36" height="36" className="nova-head-avatar" />
-        <div className="nova-head-text">
-          <strong>Nova</strong>
-          <span className="nova-head-sub">AI assistant: may make mistakes · <span className={failed ? 'text-danger' : ''}>{status}</span></span>
-        </div>
-        <button type="button" className="nova-icon-btn" onClick={clear} aria-label="New chat" title="New chat"><i className="bi bi-pencil-square" aria-hidden="true" /></button>
-        <button type="button" className="nova-icon-btn" onClick={onClose} aria-label="Close Nova" title="Close"><i className="bi bi-x-lg" aria-hidden="true" /></button>
-      </header>
+      <NovaStatusBar quota={quota} failed={failed} />
+      <div className="nova-screen">
+        <header className="nova-head">
+          <span className={problem ? 'nova-avatar is-away' : 'nova-avatar'}>
+            <img src="/nova/nova-64.webp" alt="" width="40" height="40" />
+          </span>
+          <div className="nova-head-text">
+            <strong>Nova</strong>
+            <span className="nova-head-sub">{status}</span>
+          </div>
+          <button type="button" className="nova-icon-btn" onClick={clear} aria-label="New chat" title="New chat"><i className="bi bi-pencil-square" aria-hidden="true" /></button>
+          <button type="button" className="nova-icon-btn" onClick={onClose} aria-label="Close Nova" title="Close"><i className="bi bi-x-lg" aria-hidden="true" /></button>
+        </header>
 
-      <div className="nova-body" aria-live="polite">
-        {showWelcome ? (
-          <NovaWelcome plan={plan} flags={flags} onDone={() => setShowWelcome(false)} />
-        ) : (
-          <>
-            {messages.length === 0 && (
-              <div className="nova-empty">
-                <p>Ask me how to do anything on this dashboard.</p>
-                <div className="nova-chips" role="group" aria-label="Try asking">
-                  {starters.map((q) => <button key={q} type="button" className="nova-chip" onClick={() => send(q)}>{q}</button>)}
+        <div className="nova-body" aria-live="polite">
+          {showWelcome ? (
+            <NovaWelcome plan={plan} flags={flags} onDone={() => setShowWelcome(false)} />
+          ) : (
+            <>
+              <p className="nova-disclosure"><i className="bi bi-stars" aria-hidden="true" /> Nova is an AI assistant and may make mistakes.</p>
+              {messages.length === 0 && (
+                <div className="nova-empty">
+                  <p>Ask me how to do anything on this dashboard.</p>
+                  <div className="nova-chips" role="group" aria-label="Try asking">
+                    {starters.map((q) => <button key={q} type="button" className="nova-chip" onClick={() => send(q)}>{q}</button>)}
+                  </div>
                 </div>
-              </div>
-            )}
-            {messages.map((m) => (m.role === 'teacher' ? (
-              <div key={m.id} className="nova-bubble nova-bubble-teacher">{m.text}</div>
-            ) : (
-              <div key={m.id} className="nova-bubble nova-bubble-nova">
-                <NovaReplyCard
-                  reply={m.reply}
-                  map={m.map}
-                  ctx={{ plan, flags }}
-                  starters={m.reply?.starters === 'billing' ? suggestionsFor('billing') : starters}
-                  onAsk={(q) => send(q)}
-                  onPick={(noteId, title) => ask({ question: m.question, shown: title, pick: noteId })}
-                  onNone={() => ask({ question: m.question, shown: 'None of these', none: true })}
-                  onHelp={(kind) => openHelp(m, kind)}
-                  onFeedback={thanked[m.id] ? null : (kind) => feedback(m, kind)}
-                />
-                {thanked[m.id] && <p className="nova-thanks">Thanks, noted.</p>}
-              </div>
-            )))}
-            {sending && <div className="nova-bubble nova-bubble-nova nova-typing" aria-label="Nova is typing"><span /><span /><span /></div>}
-            <div ref={endRef} />
-          </>
-        )}
-      </div>
-
-      {quota?.low && quota.left > 0 && quota.resetsAt && (
-        <p className="nova-quota">About {quota.left} questions left today, then I&apos;ll rest until {nairobiTime(quota.resetsAt)}.</p>
-      )}
-      {problem && (
-        <p className="nova-error" role="alert">
-          {problem.line}{' '}
-          {problem.retry && failed.text && (
-            <button type="button" className="nova-link-btn" onClick={() => send(failed.text)}>Try again</button>
+              )}
+              {messages.map((m) => (m.role === 'teacher' ? (
+                <div key={m.id} className="nova-bubble nova-bubble-teacher">{m.text}<i className="bi bi-check2-all nova-ticks" aria-hidden="true" /></div>
+              ) : (
+                <div key={m.id} className="nova-bubble nova-bubble-nova">
+                  <NovaReplyCard
+                    reply={m.reply}
+                    map={m.map}
+                    ctx={{ plan, flags }}
+                    starters={m.reply?.starters === 'billing' ? suggestionsFor('billing') : starters}
+                    onAsk={(q) => send(q)}
+                    onPick={(noteId, title) => ask({ question: m.question, shown: title, pick: noteId })}
+                    onNone={() => ask({ question: m.question, shown: 'None of these', none: true })}
+                    onHelp={(kind) => openHelp(m, kind)}
+                    onFeedback={thanked[m.id] ? null : (kind) => feedback(m, kind)}
+                  />
+                  {thanked[m.id] && <p className="nova-thanks">Thanks, noted.</p>}
+                </div>
+              )))}
+              {sending && <div className="nova-bubble nova-bubble-nova nova-typing" aria-label="Nova is typing"><span /><span /><span /></div>}
+              <div ref={endRef} />
+            </>
           )}
-        </p>
-      )}
+        </div>
 
-      {!showWelcome && (
-        <form className="nova-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <textarea
-            ref={boxRef}
-            aria-label="Message Nova"
-            placeholder="Ask Nova…"
-            rows={1}
-            maxLength={600}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
-            }}
-          />
-          <button type="submit" className="nova-send" aria-label="Send" disabled={sending || !draft.trim() || failed?.kind === 'off'}>
-            <i className="bi bi-send-fill" aria-hidden="true" />
-          </button>
-        </form>
-      )}
+        {quota?.low && quota.left > 0 && quota.resetsAt && (
+          <p className="nova-quota">About {quota.left} questions left today, then I&apos;ll rest until {nairobiTime(quota.resetsAt)}.</p>
+        )}
+        {problem && (
+          <p className="nova-error" role="alert">
+            {problem.line}{' '}
+            {problem.retry && failed.text && (
+              <button type="button" className="nova-link-btn" onClick={() => send(failed.text)}>Try again</button>
+            )}
+          </p>
+        )}
+
+        {!showWelcome && (
+          <form className="nova-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
+            <textarea
+              ref={boxRef}
+              aria-label="Message Nova"
+              placeholder="Ask Nova…"
+              rows={1}
+              maxLength={600}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+              }}
+            />
+            <button type="submit" className="nova-send" aria-label="Send" disabled={sending || !draft.trim() || failed?.kind === 'off'}>
+              <i className="bi bi-send-fill" aria-hidden="true" />
+            </button>
+          </form>
+        )}
+
+      </div>
+      <NovaNavBar />
 
       {help && (
         <Suspense fallback={null}>

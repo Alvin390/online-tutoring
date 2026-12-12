@@ -67,9 +67,9 @@ export function NovaStatusBar({ quota, failed }) {
 export function NovaNavBar() {
   return (
     <div className="nova-navbar" aria-hidden="true">
-      <span className="nova-nav-back" />
-      <span className="nova-nav-home" />
-      <span className="nova-nav-recents" />
+      <i className="bi bi-caret-left" />
+      <i className="bi bi-circle" />
+      <i className="bi bi-square" />
     </div>
   );
 }
