@@ -59,17 +59,22 @@
 .nova-panel::after { top: 31%; height: 6.5%; }
 
 /* On a phone the real screen is already phone-shaped: fill it (inside a slim
-   margin) and let the height follow the keyboard, rather than narrowing. */
+   margin) and let the height follow the keyboard, rather than narrowing.
+   Anchored to the top: the keyboard covers the bottom of the page, so a phone
+   anchored to the bottom would sit under it (--nova-vh is the visible height). */
 @media (max-width: 575.98px) {
   .nova-panel {
     --nova-gap: 8px;
     --nova-bezel: 6px;
     --nova-radius: 40px;
+    --nova-room: calc(var(--nova-vh, 100dvh) - 2 * var(--nova-gap) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    top: calc(var(--nova-gap) + env(safe-area-inset-top, 0px));
+    bottom: auto;
     width: min(376px, calc(100vw - 2 * var(--nova-gap)));
     aspect-ratio: auto;
     height: var(--nova-room);
     right: max(var(--nova-gap), calc((100vw - 376px) / 2));
-    transform-origin: bottom center;
+    transform-origin: top center;
   }
 }
 
