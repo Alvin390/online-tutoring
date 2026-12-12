@@ -423,11 +423,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 021Fixes: Nova's day share, usage, unanswered questions, learned
-    // wordings and action previews. Written and read by the Worker only.
-    match /nova/{document=**} {
-      allow read, write: if false;
-    }
+    // 021Fixes: Nova's documents (nova/**) are Worker-only. No match block on
+    // purpose: unmatched paths are denied, and one more block made the ruleset
+    // "too complex to compile" on deploy (2026-12-12). tests/rules covers it.
 
     // M-Pesa STK Push records — Phase 09.
     //
