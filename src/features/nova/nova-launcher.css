@@ -1,20 +1,69 @@
-/* 021Fixes / 05: Nova's button. Below modals (Bootstrap 1050+), above content. */
+/* 021Fixes / 05, 022Fixes / 01: Nova's button. Below modals (Bootstrap 1050+), above content. */
 :root { --z-nova: 1035; }
 .nova-launcher {
   position: fixed;
   right: 16px;
   bottom: calc(var(--bottom-nav-h, 0px) + 16px);
   z-index: var(--z-nova);
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   border: 0;
   padding: 0;
   display: grid;
   place-items: center;
+  isolation: isolate;
   background: var(--bs-body-bg, #fff);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 6px 18px rgba(68, 56, 140, 0.28), 0 0 0 3px rgba(102, 126, 234, 0.18);
   cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.nova-launcher:focus-visible { outline: 3px solid var(--bs-primary, #0d6efd); outline-offset: 2px; }
+.nova-launcher img { border-radius: 50%; }
+.nova-launcher:active { transform: scale(0.96); }
+.nova-launcher:focus-visible { outline: 3px solid var(--primary-color, #667eea); outline-offset: 3px; }
+
+/* The "Ask Nova" label: tucked behind the button, slides out to its left. */
+.nova-launcher-pill {
+  position: absolute;
+  right: 40px;
+  top: 50%;
+  z-index: -1;
+  padding: 9px 36px 9px 16px;
+  border-radius: 999px;
+  background: var(--primary-gradient, linear-gradient(135deg, #667eea 0%, #764ba2 100%));
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(68, 56, 140, 0.3);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(28px, -50%) scale(0.92);
+  transform-origin: right center;
+  transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (hover: hover) {
+  .nova-launcher:hover .nova-launcher-pill { opacity: 1; transform: translate(0, -50%) scale(1); }
+}
+.nova-launcher:focus-visible .nova-launcher-pill { opacity: 1; transform: translate(0, -50%) scale(1); }
+
+/* Once per page load: out, a short hold, back in; the button pulses once. */
+.nova-launcher-intro .nova-launcher-pill { animation: nova-intro-pill 3.4s cubic-bezier(0.16, 1, 0.3, 1) 0.8s both; }
+.nova-launcher-intro { animation: nova-intro-ring 1.2s ease-out 0.8s both; }
+@keyframes nova-intro-pill {
+  0% { opacity: 0; transform: translate(28px, -50%) scale(0.92); }
+  14%, 82% { opacity: 1; transform: translate(0, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(28px, -50%) scale(0.92); }
+}
+@keyframes nova-intro-ring {
+  0% { box-shadow: 0 6px 18px rgba(68, 56, 140, 0.28), 0 0 0 3px rgba(102, 126, 234, 0.18); }
+  40% { box-shadow: 0 6px 18px rgba(68, 56, 140, 0.28), 0 0 0 10px rgba(102, 126, 234, 0.22); }
+  100% { box-shadow: 0 6px 18px rgba(68, 56, 140, 0.28), 0 0 0 3px rgba(102, 126, 234, 0.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nova-launcher, .nova-launcher-pill { transition: none; }
+  .nova-launcher-intro, .nova-launcher-intro .nova-launcher-pill { animation: none; }
+}
 @media print { .nova-launcher { display: none; } }

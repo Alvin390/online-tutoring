@@ -22,7 +22,7 @@ const askNova = vi.fn();
 const sendNovaFeedback = vi.fn(async () => ({ ok: true }));
 vi.mock('@services/api/nova', () => ({ askNova: (...a) => askNova(...a), sendNovaFeedback: (...a) => sendNovaFeedback(...a) }));
 
-const { default: NovaLauncher } = await import('../../../src/features/nova/NovaLauncher.jsx');
+const { default: NovaLauncher, __resetNovaIntro } = await import('../../../src/features/nova/NovaLauncher.jsx');
 const { NovaReplyCard } = await import('../../../src/features/nova/cards/NovaCards.jsx');
 const { loadHistory, saveHistory, turnsFor, HISTORY_KEY } = await import('../../../src/features/nova/useNovaChat.js');
 const { NOVA_CAPABILITIES: CLIENT_CAPS } = await import('../../../src/features/nova/capabilities.js');
@@ -76,6 +76,31 @@ describe('where the button shows', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(button());
     expect(await screen.findByRole('dialog', { name: /Nova/ })).toBeTruthy();
+  });
+});
+
+describe('the button', () => {
+  beforeEach(() => __resetNovaIntro());
+  it('carries an Ask Nova label that screen readers skip', () => {
+    at('/dashboard');
+    const pill = button().querySelector('.nova-launcher-pill');
+    expect(pill.textContent).toBe('Ask Nova');
+    expect(pill.getAttribute('aria-hidden')).toBe('true');
+    expect(button().getAttribute('aria-label')).toBe('Ask Nova, your assistant');
+  });
+  it('slides the label out once per page load, not again after closing Nova', async () => {
+    at('/dashboard');
+    expect(button().classList.contains('nova-launcher-intro')).toBe(true);
+    fireEvent.click(button());
+    await screen.findByRole('dialog', { name: 'Nova, your assistant' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect((await screen.findByRole('button', { name: 'Ask Nova, your assistant' })).classList.contains('nova-launcher-intro')).toBe(false);
+  });
+  it('a second launcher in the same page load does not replay it', () => {
+    const first = at('/dashboard');
+    first.unmount();
+    at('/dashboard');
+    expect(button().classList.contains('nova-launcher-intro')).toBe(false);
   });
 });
 
